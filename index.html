@@ -1,13 +1,40 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GRAPH CV</title>
+    <title>Graph CV | Multi-Agent Resume & JD Evaluator</title>
+    <meta
+      name="description"
+      content="Upload images of your resume and target job description. Three AI evaluation nodes and a Final Judge produce actionable feedback alongside a built-in LaTeX resume editor and PDF export."
+    />
+    <meta property="og:title" content="Graph CV" />
+    <meta
+      property="og:description"
+      content="Upload your resume and JD images for 3-node + Final Judge evaluation and build clean resumes in the built-in LaTeX editor."
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('graphcv-theme');
+          var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+          document.documentElement.setAttribute('data-theme', theme);
+          document.documentElement.classList.toggle('dark', theme === 'dark');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
   </head>
-  <body>
+  <body class="bg-canvas text-ink antialiased selection:bg-brand/25 selection:text-ink">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
-

@@ -1,21 +1,48 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Upload, Flame, AlertCircle, Terminal, History, Clock, FileText, Zap, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
+import {
+  Upload,
+  AlertCircle,
+  History,
+  Clock,
+  FileText,
+  Loader2,
+  ShieldCheck,
+  RefreshCw,
+} from 'lucide-react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import PixelGenerateButton from './ui/PixelGenerateButton';
+import GlassButton from './ui/GlassButton';
+import HoldToDeleteButton from './ui/HoldToDeleteButton';
+import { AnimatedRoastIcon } from './icons/AnimatedIcons';
+import { EASE_SILKY, DURATION } from '../lib/motion';
+
+const EASE_OUT = EASE_SILKY;
 
 export default function RoasterView() {
-  const [activeTab, setActiveTab] = useState('analyze'); // 'analyze', 'pending'
+  const [activeTab, setActiveTab] = useState('analyze');
   const [file, setFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
   const [pendingRequests, setPendingRequests] = useState([]);
   const [loadingPending, setLoadingPending] = useState(false);
+  const fileInputRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
   const { user, getCurrentUser } = useAuth();
 
-  // Get the base API URL from Vite environment variables
   const API_BASE_URL = import.meta.env.VITE_API_URL;
+
+  useEffect(() => {
+    if (!file || !file.type?.startsWith('image/')) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   useEffect(() => {
     const loadInitialImage = async () => {
@@ -28,7 +55,7 @@ export default function RoasterView() {
           const loadedFile = new File([blob], filename, { type: blob.type || 'image/png' });
           setFile(loadedFile);
         } catch (error) {
-          console.error("Failed to download dispatched resume:", error);
+          console.error('Failed to download dispatched resume:', error);
         } finally {
           setIsUploading(false);
         }
@@ -51,7 +78,7 @@ export default function RoasterView() {
   const fetchActiveRoasts = async () => {
     try {
       const response = await fetch(`${API_BASE_URL}/resume/api/v1/active/roasts`, {
-        credentials: 'include'
+        credentials: 'include',
       });
       const result = await response.json();
       if (result.success && result.data) {
@@ -73,11 +100,11 @@ export default function RoasterView() {
   const handleUpload = async () => {
     if (!file) return;
     if (user && !user.isPro && (user.credits ?? 0) <= 0) {
-      alert("You have run out of credits. Please upgrade to PRO for unlimited usage!");
+      alert('You have run out of credits. Please upgrade to PRO for unlimited usage!');
       return;
     }
     setIsUploading(true);
-    
+
     const formData = new FormData();
     formData.append('resume', file);
 
@@ -85,7 +112,7 @@ export default function RoasterView() {
       const response = await fetch(`${API_BASE_URL}/resume/api/v1/upload`, {
         method: 'POST',
         body: formData,
-        credentials: 'include'
+        credentials: 'include',
       });
       const result = await response.json();
       if (response.ok) {
@@ -102,110 +129,176 @@ export default function RoasterView() {
     }
   };
 
+  const outOfCredits = user && !user.isPro && (user.credits ?? 0) <= 0;
+
   const renderActiveWorkspace = () => (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-      {/* Main Tool Area */}
-      <div className="lg:col-span-8 flex flex-col gap-8">
-        <div className="glass-panel p-1 border-white/10 rounded-3xl">
-          <div className="bg-surface-lowest rounded-[23px] p-12 flex flex-col items-center justify-center text-center border border-white/5 group relative overflow-hidden">
-            <input 
-              type="file" 
-              className="absolute inset-0 opacity-0 cursor-pointer z-10" 
-              onChange={handleFileChange}
-              accept="image/*,.pdf,.doc,.docx"
-              disabled={user && !user.isPro && (user.credits ?? 0) <= 0}
-            />
-            <div className="w-20 h-20 rounded-2xl bg-error/10 flex items-center justify-center mb-8 group-hover:scale-110 transition-transform duration-500">
-              <Upload className="text-error" size={32} />
-            </div>
-            <h2 className="text-3xl font-black text-on-surface mb-4">Roast Protocol</h2>
-            <p className="text-on-surface-variant max-w-sm mb-10 font-medium">
-              {file ? `Selected: ${file.name}` : 'Initialize a high-fidelity audit. Upload your professional data pattern for unsparing critique.'}
-            </p>
-            {user && !user.isPro && (user.credits ?? 0) <= 0 ? (
-              <div className="z-20 flex flex-col items-center gap-4">
-                <p className="text-xs font-bold text-error uppercase tracking-widest flex items-center gap-1.5 bg-error/10 px-4 py-2 border border-error/20 rounded-xl">
-                  <AlertCircle size={14} /> Out of Credits
-                </p>
-                <Link
-                  to="/upgrade"
-                  className="bg-error text-white font-bold px-10 py-4 rounded-xl hover:brightness-110 transition-all text-sm uppercase tracking-widest flex items-center gap-2 shadow-xl"
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="lg:col-span-8 flex flex-col gap-5">
+        <div className="glass-surface rounded-2xl overflow-hidden flex flex-col">
+          <div className="h-11 px-4 border-b border-hairline glass-elevated flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium text-ink">Your Resume</span>
+            {file && (
+              <div className="flex items-center gap-1.5">
+                <GlassButton
+                  variant="secondary"
+                  size="xs"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="!h-7 !px-2.5 !text-xs !rounded-[9px]"
                 >
-                  <Sparkles size={16} />
-                  Upgrade to PRO ($25)
-                </Link>
+                  <RefreshCw size={11} strokeWidth={1.7} />
+                  <span>Replace</span>
+                </GlassButton>
+                <HoldToDeleteButton
+                  compact
+                  tooltip="Hold to remove"
+                  tooltipPlacement="bottom"
+                  ariaLabel="Hold to remove resume file"
+                  onDelete={() => {
+                    setFile(null);
+                    if (fileInputRef.current) fileInputRef.current.value = '';
+                  }}
+                />
               </div>
-            ) : file ? (
-              <button 
-                onClick={(e) => { e.stopPropagation(); handleUpload(); }}
-                disabled={isUploading}
-                className="z-20 bg-error text-white font-bold px-10 py-4 rounded-xl hover:brightness-110 transition-all text-sm uppercase tracking-widest flex items-center gap-2"
-              >
-                {isUploading ? <Loader2 className="animate-spin" size={18} /> : 'Process Roast'}
-              </button>
-            ) : (
-              <button className="bg-surface-high border border-white/10 text-on-surface font-bold px-10 py-4 rounded-xl hover:bg-white/5 transition-all text-sm uppercase tracking-widest">
-                Upload Document
-              </button>
             )}
           </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            aria-label="Upload resume file"
+            className="hidden"
+            onChange={handleFileChange}
+            accept="image/*,.pdf,.doc,.docx"
+            disabled={outOfCredits}
+          />
+
+          {file ? (
+            <div className="p-5 flex flex-col gap-4">
+              {previewUrl ? (
+                <div className="h-64 rounded-xl overflow-hidden glass-input flex items-center justify-center p-2">
+                  <img
+                    src={previewUrl}
+                    alt="Resume preview"
+                    className="w-full h-full object-contain rounded-lg"
+                  />
+                </div>
+              ) : (
+                <div className="h-36 rounded-xl glass-input flex flex-col items-center justify-center gap-2 p-6">
+                  <FileText size={22} strokeWidth={1.5} className="text-ink-secondary" />
+                  <span className="text-xs font-medium text-ink truncate max-w-full">{file.name}</span>
+                </div>
+              )}
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <span className="text-xs text-ink-secondary truncate">{file.name}</span>
+                {outOfCredits ? (
+                  <GlassButton as={Link} to="/upgrade" variant="primary" size="sm">
+                    Upgrade to Pro ($25)
+                  </GlassButton>
+                ) : (
+                  <PixelGenerateButton
+                    mode="roast"
+                    label="Generate Roast"
+                    loadingLabel="Roasting resume..."
+                    isLoading={isUploading}
+                    onClick={handleUpload}
+                  />
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="p-10 sm:p-12 flex flex-col items-center justify-center text-center gap-3">
+              <div className="w-11 h-11 rounded-xl glass-input flex items-center justify-center">
+                <Upload size={19} strokeWidth={1.6} className="text-ink-secondary" />
+              </div>
+              <h2 className="text-base font-medium text-ink">Upload your resume</h2>
+              <p className="text-[13.5px] font-normal text-ink-secondary max-w-md leading-[1.6]">
+                Get candid feedback on vague phrasing, weak verbs, and missing measurable outcomes.
+              </p>
+
+              {outOfCredits ? (
+                <div className="flex flex-col items-center gap-2.5 mt-2">
+                  <p className="text-xs font-medium text-danger flex items-center gap-1.5">
+                    <AlertCircle size={13} strokeWidth={1.75} />
+                    Out of credits
+                  </p>
+                  <GlassButton as={Link} to="/upgrade" variant="primary" size="sm">
+                    Upgrade to Pro ($25)
+                  </GlassButton>
+                </div>
+              ) : (
+                <GlassButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="mt-2"
+                >
+                  Choose file
+                </GlassButton>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Mockup Output/Terminal */}
-        <div className="bg-[#0b0f10] border border-white/10 rounded-2xl overflow-hidden shadow-2xl">
-          <div className="bg-surface-high px-6 py-4 border-b border-white/5 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Terminal size={14} className="text-error" />
-              <span className="font-mono text-[10px] uppercase font-bold tracking-widest text-on-surface-variant">Roast_Engine_Output.log</span>
-            </div>
-            <div className="flex gap-1.5">
-              <div className="w-2 h-2 rounded-full bg-white/10" />
-              <div className="w-2 h-2 rounded-full bg-white/10" />
-            </div>
+        <div className="glass-surface rounded-2xl p-5">
+          <div className="flex items-center justify-between border-b border-hairline pb-3 mb-4">
+            <span className="text-[13px] font-medium text-ink">How it works</span>
+            <span className="text-xs text-ink-muted">
+              {isUploading ? 'Sending for review...' : file ? 'Ready to run' : 'Waiting for file'}
+            </span>
           </div>
-          <div className="p-8 font-mono text-xs text-on-surface-variant/40 leading-relaxed min-h-[200px]">
-             <p className="text-error/60">&gt; Waiting for input stream...</p>
-             <p className="mt-2 animate-pulse">_</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            <div
+              className={`p-3.5 rounded-xl border ${
+                file ? 'glass-elevated border-hairline-hover' : 'glass-input'
+              }`}
+            >
+              <p className="font-medium text-ink mb-1">Add resume</p>
+              <p className="text-ink-secondary leading-[1.5]">
+                {file ? 'Ready for review.' : 'Select your resume document.'}
+              </p>
+            </div>
+            <div
+              className={`p-3.5 rounded-xl border ${
+                isUploading ? 'border-brand-border bg-brand-soft' : 'glass-input'
+              }`}
+            >
+              <p className="font-medium text-ink mb-1">Candid audit</p>
+              <p className="text-ink-secondary leading-[1.5]">Flags weak phrasing and gaps.</p>
+            </div>
+            <div className="p-3.5 rounded-xl glass-input">
+              <p className="font-medium text-ink mb-1">Read findings</p>
+              <p className="text-ink-secondary leading-[1.5]">Saved to your History page.</p>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Sidebar with Privacy Rules */}
-      <aside className="lg:col-span-4 flex flex-col gap-6">
-        <div className="glass-panel p-8 rounded-2xl border border-white/10">
-          <h3 className="text-sm font-black uppercase tracking-[0.2em] text-on-surface-variant mb-8 flex items-center gap-2">
-            <ShieldCheck size={14} className="text-primary" />
-            Privacy Protocols
-          </h3>
-          <div className="flex flex-col gap-6">
-            <div className="flex flex-col gap-2">
-              <h4 className="text-[10px] font-black uppercase text-on-surface-variant/60">Data Sanitization</h4>
-              <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                If you prefer to maintain anonymity, we recommend manually redacting your phone number and physical address from the image before processing.
-              </p>
+      <aside className="lg:col-span-4 flex flex-col gap-4">
+        <div className="glass-surface rounded-2xl p-6 flex flex-col gap-5">
+          <div className="flex items-center gap-2 text-sm font-medium text-ink">
+            <ShieldCheck size={15} strokeWidth={1.6} className="text-ink-secondary" />
+            Privacy notes
+          </div>
+          <div className="flex flex-col gap-4 text-[13px] text-ink-secondary leading-[1.6]">
+            <div>
+              <h3 className="text-xs font-medium text-ink mb-1">Redact personal details</h3>
+              <p>Remove phone numbers or home addresses before uploading if you prefer.</p>
             </div>
-            <div className="flex flex-col gap-2">
-              <h4 className="text-[10px] font-black uppercase text-on-surface-variant/60">Ephemeral Memory</h4>
-              <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                Our synthesis engine operates on a stateless buffer. Historical records are stored in your private vault and are never indexed for public search.
-              </p>
-            </div>
-            <div className="flex flex-col gap-2">
-              <h4 className="text-[10px] font-black uppercase text-on-surface-variant/60">PII Sync</h4>
-              <p className="text-[11px] text-on-surface-variant leading-relaxed italic">
-                *Sensitive pattern matching is localized to your session logic.
-              </p>
+            <div className="pt-4 border-t border-hairline">
+              <h3 className="text-xs font-medium text-ink mb-1">Private history</h3>
+              <p>Completed critiques stay linked only to your account.</p>
             </div>
           </div>
         </div>
 
-        <div className="p-8 rounded-2xl bg-error/5 border border-error/10">
-          <h4 className="text-xs font-black text-error uppercase tracking-widest mb-4 flex items-center gap-2">
-            <AlertCircle size={14} />
-            System Warning
-          </h4>
-          <p className="text-[11px] text-error/80 leading-relaxed">
-            The Audit engine does not respect feelings. Proceed only if you require objective professional evolution.
+        <div className="glass-surface rounded-2xl p-5">
+          <div className="flex items-center gap-2 text-xs font-medium text-ink mb-1.5">
+            <AlertCircle size={13} strokeWidth={1.75} className="text-warning" />
+            Direct feedback mode
+          </div>
+          <p className="text-[13px] text-ink-secondary leading-[1.6]">
+            Feedback focuses on phrasing clarity, missing numbers, and filler responsibilities.
           </p>
         </div>
       </aside>
@@ -213,38 +306,50 @@ export default function RoasterView() {
   );
 
   const renderPendingRequests = () => (
-    <div className="flex flex-col gap-6">
-      <header className="mb-4">
-        <h2 className="text-2xl font-black text-on-surface tracking-tight">Active Queue</h2>
-        <p className="text-on-surface-variant text-sm">Real-time status of your ongoing roast protocols.</p>
-      </header>
-      
-      {pendingRequests.length === 0 ? (
-        <div className="glass-panel p-12 text-center rounded-2xl border border-white/10 bg-surface-low">
-          <p className="text-on-surface-variant font-medium">No active roasts in queue.</p>
+    <div className="flex flex-col gap-5">
+      <div>
+        <h2 className="text-base font-semibold tracking-[-0.015em] text-ink">In progress</h2>
+        <p className="text-[13.5px] text-ink-secondary mt-0.5 leading-[1.6]">
+          Your resume reviews currently being prepared.
+        </p>
+      </div>
+
+      {loadingPending ? (
+        <div className="flex flex-col gap-3">
+          {[1, 2].map((key) => (
+            <div key={key} className="h-20 rounded-2xl glass-surface animate-pulse" />
+          ))}
+        </div>
+      ) : pendingRequests.length === 0 ? (
+        <div className="glass-surface rounded-2xl p-12 text-center flex flex-col items-center gap-4">
+          <p className="text-sm text-ink-secondary">No reviews running right now.</p>
+          <GlassButton variant="secondary" size="sm" onClick={() => setActiveTab('analyze')}>
+            Upload a resume
+          </GlassButton>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4">
+        <div className="flex flex-col gap-3">
           {pendingRequests.map((req) => (
-            <div key={req.jobId} className="glass-panel p-6 rounded-2xl border border-white/10 flex items-center justify-between group hover:bg-surface-low transition-colors">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-primary/10">
-                  <FileText className="text-primary" size={20} />
+            <div
+              key={req.jobId}
+              className="glass-surface rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-10 h-10 rounded-xl glass-input flex items-center justify-center shrink-0">
+                  <Loader2 className="text-brand animate-spin" size={16} strokeWidth={1.75} />
                 </div>
-                <div className="flex flex-col">
-                  <h3 className="font-bold text-on-surface">Job ID: {req.jobId}</h3>
-                  <span className="text-[10px] uppercase font-bold text-on-surface-variant tracking-widest flex items-center gap-2">
-                    <Clock size={12} />
-                    Processing...
-                  </span>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-medium text-ink truncate">Resume review</h3>
+                  <p className="text-xs text-ink-muted mt-0.5 flex items-center gap-1.5">
+                    <Clock size={12} strokeWidth={1.6} />
+                    Reviewing phrasing and impact...
+                  </p>
                 </div>
               </div>
-              
-              <div className="flex items-center gap-8 px-8">
-                <span className="text-[10px] font-black uppercase px-3 py-1 rounded-full bg-primary/20 text-primary animate-pulse">
-                  {req.state}
-                </span>
-              </div>
+
+              <span className="inline-flex items-center self-start sm:self-center text-xs font-medium text-brand">
+                In progress
+              </span>
             </div>
           ))}
         </div>
@@ -253,49 +358,52 @@ export default function RoasterView() {
   );
 
   return (
-    <div className="flex flex-col gap-12">
-      {/* 3-State Navigation */}
-      <div className="flex items-center justify-between border-b border-white/5 pb-8">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-4xl font-black text-on-surface tracking-tighter">Resume Roast</h1>
-          <p className="text-on-surface-variant text-sm font-medium">Professional Identity Audit Protocol v2.4</p>
+    <div className="flex flex-col gap-7">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 border-b border-hairline pb-6">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] leading-[1.15] text-ink">
+            Roaster
+          </h1>
+          <p className="text-sm font-normal text-ink-secondary mt-1 leading-[1.6]">
+            Upload a resume to flag weak verbs, vague ownership, and missing metrics.
+          </p>
         </div>
-        <div className="flex items-center gap-4 bg-surface-low p-1.5 rounded-2xl border border-white/5 shadow-inner">
-          <button 
+
+        <div className="inline-flex items-center gap-1 p-1 rounded-[13px] glass-surface self-start md:self-auto">
+          <GlassButton
+            variant={activeTab === 'analyze' ? 'secondary' : 'ghost'}
+            size="xs"
             onClick={() => setActiveTab('analyze')}
-            className={`flex items-center gap-2 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
-              activeTab === 'analyze' ? 'bg-primary text-on-primary shadow-xl scale-[1.02]' : 'text-on-surface-variant hover:text-on-surface'
-            }`}
+            icon={AnimatedRoastIcon}
           >
-            <Flame size={16} />
             Analyze
-          </button>
-          <button 
+          </GlassButton>
+          <GlassButton
+            variant={activeTab === 'pending' ? 'secondary' : 'ghost'}
+            size="xs"
             onClick={() => setActiveTab('pending')}
-            className={`flex items-center gap-2 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
-              activeTab === 'pending' ? 'bg-primary text-on-primary shadow-xl scale-[1.02]' : 'text-on-surface-variant hover:text-on-surface'
-            }`}
           >
-            <Clock size={16} />
-            Pending
-          </button>
-          <button 
+            <Clock size={13} strokeWidth={1.6} />
+            <span>In progress</span>
+          </GlassButton>
+          <GlassButton
+            variant="ghost"
+            size="xs"
             onClick={() => navigate('/roaster-history')}
-            className={`flex items-center gap-2 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all text-on-surface-variant hover:text-on-surface`}
           >
-            <History size={16} />
-            History
-          </button>
+            <History size={13} strokeWidth={1.6} />
+            <span>History</span>
+          </GlassButton>
         </div>
       </div>
 
       <AnimatePresence mode="wait">
         <motion.div
           key={activeTab}
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -20 }}
-          transition={{ duration: 0.3 }}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: DURATION.ui, ease: EASE_OUT }}
         >
           {activeTab === 'analyze' && renderActiveWorkspace()}
           {activeTab === 'pending' && renderPendingRequests()}

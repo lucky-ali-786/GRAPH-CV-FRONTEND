@@ -1,7 +1,28 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Sparkles, Calendar, FileCheck, ArrowUpRight, History, MoreVertical, Loader2, Search, ExternalLink } from 'lucide-react';
+import { History, ExternalLink, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import GlassButton from '../ui/GlassButton';
+import { EASE_SILKY } from '../../lib/motion';
+
+const EASE_OUT = EASE_SILKY;
+
+function formatStatus(status) {
+  if (!status) return 'Pending';
+  const normalized = String(status).toUpperCase();
+  if (normalized === 'COMPLETED') return 'Completed';
+  if (normalized === 'FAILED') return 'Failed';
+  if (normalized === 'PROCESSING' || normalized === 'ACTIVE') return 'In progress';
+  if (normalized === 'PENDING' || normalized === 'WAITING') return 'Pending';
+  const lower = String(status).toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+function formatType(type) {
+  if (!type) return 'Enhancement';
+  const cleaned = String(type).replace(/[_-]+/g, ' ').toLowerCase();
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
 
 export default function EnhancerHistory() {
   const [history, setHistory] = useState([]);
@@ -9,24 +30,23 @@ export default function EnhancerHistory() {
   const [error, setError] = useState(null);
   const navigate = useNavigate();
 
-  // Get the base API URL from Vite environment variables
   const API_BASE_URL = import.meta.env.VITE_API_URL;
 
   useEffect(() => {
     const fetchHistory = async () => {
       try {
         const response = await fetch(`${API_BASE_URL}/resume/api/v1/history/enhancements`, {
-          credentials: 'include'
+          credentials: 'include',
         });
         const result = await response.json();
-        
+
         if (response.ok && result.data) {
           setHistory(result.data);
         } else {
-          setError(result.message || "Failed to load enhancement archive.");
+          setError(result.message || 'Failed to load enhancement archive.');
         }
       } catch (err) {
-        setError("Network error. Verify system sync.");
+        setError('Network error. Please try again.');
       } finally {
         setIsLoading(false);
       }
@@ -37,7 +57,7 @@ export default function EnhancerHistory() {
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
   const handleViewDetail = (item) => {
@@ -45,99 +65,99 @@ export default function EnhancerHistory() {
   };
 
   return (
-    <div className="flex flex-col gap-10">
-      <header className="flex flex-col gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 border border-tertiary/20 bg-tertiary/10 rounded-lg">
-            <Sparkles className="text-tertiary" size={24} />
-          </div>
-          <h1 className="text-4xl font-black text-white tracking-tighter italic">Enhancement Archive</h1>
+    <div className="flex flex-col gap-7">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-hairline pb-6">
+        <div>
+          <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em] leading-[1.15] text-ink">
+            Enhancement History
+          </h1>
+          <p className="text-[14.5px] leading-[1.6] text-ink-secondary mt-1.5">
+            Open past bullet rewrite runs across experience, projects, and achievements.
+          </p>
         </div>
-        <p className="text-lg text-on-surface-variant max-w-2xl font-medium">
-          Access every refined version of your professional identity. Track the evolution of 
-          your impact metrics and phrasing quality.
-        </p>
+        <GlassButton
+          variant="primary"
+          size="sm"
+          iconRight={ArrowRight}
+          onClick={() => navigate('/enhancer')}
+          className="self-start sm:self-auto"
+        >
+          New enhancement
+        </GlassButton>
       </header>
 
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-32 gap-6">
-           <Loader2 size={40} className="text-primary animate-spin" />
-           <p className="text-xs font-black uppercase tracking-[0.3em] text-on-surface-variant animate-pulse">Syncing Archive Data...</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[1, 2, 3, 4].map((k) => (
+            <div key={k} className="h-36 rounded-2xl glass-surface animate-pulse" />
+          ))}
         </div>
       ) : error ? (
-        <div className="glass-panel p-12 rounded-2xl border border-error/20 bg-error/5 flex flex-col items-center gap-4 text-center">
-           <h3 className="text-error font-black uppercase tracking-widest italic">Sync Error Detected</h3>
-           <p className="text-sm text-on-surface-variant max-w-xs">{error}</p>
+        <div className="glass-surface rounded-2xl border-(--crit-text)/25 p-10 text-center">
+          <h2 className="text-[15px] font-medium text-(--crit-text) mb-1">
+            Unable to load history
+          </h2>
+          <p className="text-sm text-ink-secondary">{error}</p>
         </div>
       ) : history.length === 0 ? (
-        <div className="glass-panel p-20 rounded-3xl border border-white/5 flex flex-col items-center gap-6 text-center">
-           <Search size={48} className="text-on-surface-variant opacity-10" />
-           <p className="text-on-surface-variant font-bold max-w-xs">No enhancement records found in your historical pattern storage.</p>
+        <div className="glass-surface rounded-2xl p-14 text-center flex flex-col items-center gap-4">
+          <p className="text-sm text-ink-secondary">No enhancement runs recorded yet.</p>
+          <GlassButton variant="primary" size="sm" onClick={() => navigate('/enhancer')}>
+            Go to Enhancer
+          </GlassButton>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {history.map((log, index) => (
-            <motion.div
-              key={log._id}
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: index * 0.05 }}
-              className="glass-panel p-6 rounded-2xl border border-white/5 hover:border-tertiary/30 transition-all group flex flex-col gap-6 relative overflow-hidden"
-            >
-              <div className="absolute top-0 right-0 w-32 h-32 bg-tertiary/5 blur-[40px] -mr-16 -mt-16 rounded-full" />
-              
-              <div className="flex justify-between items-start relative z-10">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-surface-highest">
-                    <History className="text-tertiary" size={16} />
-                  </div>
-                  <span className="text-[10px] font-black font-mono text-tertiary/60 tracking-wider">JOB_REF #{log.jobId}</span>
-                </div>
-                <div className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${
-                  log.status === 'COMPLETED' ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-surface-high text-on-surface-variant'
-                }`}>
-                  {log.status}
-                </div>
-              </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {history.map((log, index) => {
+            const statusClass =
+              log.status === 'COMPLETED'
+                ? 'text-(--pass-text)'
+                : log.status === 'FAILED'
+                ? 'text-(--crit-text)'
+                : 'text-ink-secondary';
 
-              <div className="flex flex-col gap-4 relative z-10">
-                <div className="flex items-center gap-4">
-                  <div className="flex-1 p-3 rounded-lg bg-surface-highest/30 border border-white/5 max-w-[12rem]">
-                     <p className="text-[9px] uppercase font-black text-on-surface-variant/50 mb-1 tracking-widest">Source Pattern</p>
-                     <p className="text-[11px] truncate text-on-surface-variant font-mono uppercase">image_sync.png</p>
-                  </div>
-                  <ArrowUpRight size={16} className="text-tertiary/50 shrink-0" />
-                  <div className="flex-1 p-3 rounded-lg bg-tertiary/5 border border-tertiary/20">
-                     <p className="text-[9px] uppercase font-black text-tertiary/50 mb-1 tracking-widest">Enhanced Result</p>
-                     <p className="text-[11px] truncate text-white font-bold uppercase italic">Competency_v1.md</p>
-                  </div>
-                </div>
-                
-                <div className="grid grid-cols-3 gap-2 border-t border-white/5 pt-4">
-                  <div className="flex flex-col gap-1">
-                    <span className="text-[9px] uppercase font-black text-on-surface-variant/40 tracking-tighter">Analyzed</span>
-                    <span className="text-xs font-mono font-bold text-on-surface">{formatDate(log.createdAt)}</span>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                     <span className="text-[9px] uppercase font-black text-on-surface-variant/40 tracking-tighter">Points</span>
-                     <span className="text-xs font-mono font-bold text-on-surface">15+ Dynamic</span>
-                  </div>
-                  <div className="flex flex-col gap-1 text-right">
-                     <span className="text-[9px] uppercase font-black text-tertiary/40 tracking-tighter">Reliability</span>
-                     <span className="text-xs font-black text-tertiary">HIGH_MATCH</span>
-                  </div>
-                </div>
-              </div>
-
-              <button 
-                onClick={() => handleViewDetail(log)}
-                className="w-full py-2.5 flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.2em] font-black text-white bg-white/5 rounded-xl group-hover:bg-tertiary group-hover:text-black transition-all relative z-10"
+            return (
+              <motion.div
+                key={log._id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, delay: Math.min(index * 0.04, 0.2), ease: EASE_OUT }}
+                className="glass-surface-hover rounded-2xl p-5 flex flex-col justify-between gap-5"
               >
-                <ExternalLink size={12} />
-                Analyze Detail
-              </button>
-            </motion.div>
-          ))}
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-canvas/55 border border-hairline flex items-center justify-center shrink-0">
+                      <History size={15} strokeWidth={1.65} className="text-ink-secondary" />
+                    </div>
+                    <div>
+                      <p className="text-[15px] font-medium tracking-[-0.015em] text-ink">
+                        Resume enhancement
+                      </p>
+                      <p className="text-[13px] text-ink-muted mt-0.5">
+                        {formatDate(log.createdAt)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <span className={`text-[13px] font-medium ${statusClass}`}>
+                    {formatStatus(log.status)}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between pt-3.5 border-t border-hairline">
+                  <span className="text-[13px] text-ink-muted">{formatType(log.type)}</span>
+                  <GlassButton
+                    variant="secondary"
+                    size="xs"
+                    icon={ExternalLink}
+                    onClick={() => handleViewDetail(log)}
+                  >
+                    Open report
+                  </GlassButton>
+                </div>
+              </motion.div>
+            );
+          })}
         </div>
       )}
     </div>

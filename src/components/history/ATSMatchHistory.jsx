@@ -1,15 +1,34 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Scale, Search, CheckCircle2, AlertTriangle, Briefcase, ExternalLink, Loader2, Target, Zap } from 'lucide-react';
-
+import { ExternalLink, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import GlassButton from '../ui/GlassButton';
+import { EASE_SILKY } from '../../lib/motion';
+
+const EASE_OUT = EASE_SILKY;
+
+function formatStatus(status) {
+  if (!status) return 'Pending';
+  const normalized = String(status).toUpperCase();
+  if (normalized === 'COMPLETED') return 'Completed';
+  if (normalized === 'FAILED') return 'Failed';
+  if (normalized === 'PROCESSING' || normalized === 'ACTIVE') return 'In progress';
+  if (normalized === 'PENDING' || normalized === 'WAITING') return 'Pending';
+  const lower = String(status).toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+function formatType(type) {
+  if (!type) return '';
+  const cleaned = String(type).replace(/[_-]+/g, ' ').toLowerCase();
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
 
 export default function ATSMatchHistory() {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
-  // Get the base API URL from Vite environment variables
   const API_BASE_URL = import.meta.env.VITE_API_URL;
 
   useEffect(() => {
@@ -20,7 +39,7 @@ export default function ATSMatchHistory() {
     setLoading(true);
     try {
       const response = await fetch(`${API_BASE_URL}/resume/api/v1/history/evaluations`, {
-        credentials: 'include'
+        credentials: 'include',
       });
       const result = await response.json();
       if (result.success && result.data) {
@@ -43,78 +62,113 @@ export default function ATSMatchHistory() {
   };
 
   return (
-    <div className="flex flex-col gap-10">
-      <header className="flex flex-col gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 border border-secondary/20 bg-secondary/10 rounded-lg">
-            <Scale className="text-secondary" size={24} />
-          </div>
-          <h1 className="text-4xl font-bold text-white tracking-tight italic uppercase">ATS Alignment History</h1>
+    <div className="flex flex-col gap-7">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-hairline pb-6">
+        <div>
+          <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em] leading-[1.15] text-ink">
+            ATS Match History
+          </h1>
+          <p className="text-[14.5px] leading-[1.6] text-ink-secondary mt-1.5">
+            Compare past alignment scores, fit ratings, and flagged gaps across target roles.
+          </p>
         </div>
-        <p className="text-lg text-on-surface-variant max-w-2xl font-medium">
-          Track your algorithmic compatibility across various enterprise standards. 
-          Identify which company cultures best match your current experience profile.
-        </p>
+        <GlassButton
+          variant="primary"
+          size="sm"
+          iconRight={ArrowRight}
+          onClick={() => navigate('/ats-match')}
+          className="self-start sm:self-auto"
+        >
+          New evaluation
+        </GlassButton>
       </header>
 
       {loading ? (
-        <div className="flex justify-center py-20">
-          <Loader2 className="animate-spin text-secondary" size={40} />
+        <div className="flex flex-col gap-3">
+          {[1, 2, 3].map((k) => (
+            <div key={k} className="h-24 rounded-2xl glass-surface animate-pulse" />
+          ))}
         </div>
       ) : history.length === 0 ? (
-        <div className="glass-panel p-16 text-center rounded-2xl border border-white/10 bg-surface-low">
-          <p className="text-on-surface-variant font-medium text-lg">No history found. Complete an ATS match to see it here.</p>
+        <div className="glass-surface rounded-2xl p-14 text-center flex flex-col items-center gap-4">
+          <p className="text-sm text-ink-secondary">No ATS evaluations recorded yet.</p>
+          <GlassButton variant="primary" size="sm" onClick={() => navigate('/ats-match')}>
+            Go to ATS Match
+          </GlassButton>
         </div>
       ) : (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-3">
           {history.map((item, index) => {
             const hasResult = item.status === 'COMPLETED' && item.result;
             const score = hasResult ? item.result.overall_score : 0;
-            const fit = hasResult ? item.result.final_fit : 'N/A';
-            
+            const fit = hasResult ? item.result.final_fit : 'Not available';
+
+            const scoreClass =
+              item.status === 'FAILED'
+                ? 'text-(--crit-text)'
+                : score >= 80
+                ? 'text-(--pass-text)'
+                : score >= 60
+                ? 'text-(--warn-text)'
+                : 'text-ink';
+
+            const statusClass =
+              item.status === 'COMPLETED'
+                ? 'text-(--pass-text)'
+                : item.status === 'FAILED'
+                ? 'text-(--crit-text)'
+                : 'text-ink-secondary';
+
             return (
               <motion.div
                 key={item._id}
-                initial={{ opacity: 0, y: 20 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.05 }}
-                onClick={() => handleOpenDetail(item)}
-                className="glass-panel p-8 rounded-3xl border border-white/5 hover:border-secondary/30 transition-all group flex flex-col sm:flex-row items-center gap-10 cursor-pointer bg-surface-lowest/40"
+                transition={{ duration: 0.2, delay: Math.min(index * 0.04, 0.2), ease: EASE_OUT }}
+                className="glass-surface-hover rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
               >
-                <div className="flex flex-col items-center justify-center p-6 rounded-[2rem] bg-surface-highest min-w-[100px] border border-white/5 group-hover:scale-105 transition-transform duration-500">
-                   <span className={`text-4xl font-bold tracking-tighter ${
-                     score > 80 ? 'text-secondary' : score > 60 ? 'text-primary' : item.status === 'FAILED' ? 'text-error' : 'text-on-surface-variant'
-                   }`}>
-                     {item.status === 'FAILED' ? 'ERR' : score || '--'}
-                   </span>
-                   <span className="text-[10px] uppercase tracking-widest font-black text-on-surface-variant/60 mt-1">Match %</span>
+                <div className="flex items-center gap-5">
+                  <div className="w-16 h-16 rounded-xl bg-canvas/55 border border-hairline flex flex-col items-center justify-center shrink-0">
+                    <span
+                      className={`font-mono text-xl font-medium tabular-nums leading-none ${scoreClass}`}
+                    >
+                      {item.status === 'FAILED' ? '--' : score || '--'}
+                    </span>
+                    <span className="text-[11px] text-ink-muted mt-1">score</span>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <h2 className="text-[15px] font-medium tracking-[-0.015em] text-ink">
+                      Alignment evaluation
+                    </h2>
+                    <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-muted">
+                      <span>{formatDate(item.createdAt)}</span>
+                      {item.type && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{formatType(item.type)}</span>
+                        </>
+                      )}
+                      <span aria-hidden="true">·</span>
+                      <span className={`font-medium ${statusClass}`}>
+                        {formatStatus(item.status)}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="flex-1 flex flex-col gap-2 text-center sm:text-left">
-                   <div className="flex items-center justify-center sm:justify-start gap-4">
-                     <Target size={18} className="text-secondary" />
-                     <h3 className="font-black text-white text-xl tracking-tight uppercase">Audit Session #{item.jobId}</h3>
-                   </div>
-                   <div className="flex items-center justify-center sm:justify-start gap-3 text-xs font-mono tracking-wider text-on-surface-variant uppercase">
-                      <span className="text-white/40">{formatDate(item.createdAt)}</span>
-                      <span className="text-on-surface-variant/20">|</span>
-                      <span>{item.type}</span>
-                      <span className="text-on-surface-variant/20">|</span>
-                      <span className={item.status === 'COMPLETED' ? 'text-green-500/80' : 'text-error/80'}>{item.status}</span>
-                   </div>
-                </div>
-
-                <div className="flex flex-col items-center sm:items-end gap-4">
-                   <div className={`px-6 py-2 rounded-full text-[10px] font-black tracking-[0.2em] uppercase flex items-center gap-3 ${
-                     fit === 'Strong' || fit === 'Perfect' ? 'bg-secondary/10 text-secondary border border-secondary/20' : 'bg-surface-highest text-on-surface-variant border border-white/5'
-                   }`}>
-                     {fit === 'Strong' || fit === 'Perfect' ? <CheckCircle2 size={12} /> : <Zap size={12} />}
-                     Alignment: {fit}
-                   </div>
-                   <button className="flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant hover:text-secondary transition-all group/btn">
-                     Initialize Insight Page
-                     <ExternalLink size={14} className="group-hover/btn:translate-x-1 transition-transform" />
-                   </button>
+                <div className="flex items-center justify-between sm:justify-end gap-4">
+                  <span className="text-[13px] text-ink-secondary">
+                    Fit: <span className="font-medium text-ink">{fit}</span>
+                  </span>
+                  <GlassButton
+                    variant="secondary"
+                    size="xs"
+                    icon={ExternalLink}
+                    onClick={() => handleOpenDetail(item)}
+                  >
+                    Open report
+                  </GlassButton>
                 </div>
               </motion.div>
             );

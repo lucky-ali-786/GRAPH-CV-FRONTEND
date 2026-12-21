@@ -1,10 +1,20 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Editor from '@monaco-editor/react';
-import { motion, AnimatePresence } from 'motion/react';
-import { FileText, Download, Loader2, Zap, Terminal, Split, Eye, Code2, Save, Sparkles, ChevronRight, ShieldAlert } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import {
+  Loader2,
+  Split,
+  Eye,
+  Code2,
+  ShieldAlert,
+  Play,
+  CheckCircle2,
+  FileText,
+} from 'lucide-react';
+import { useTheme } from './theme/PaperThemeTransition';
+import GlassButton from './ui/GlassButton';
+import { AnimatedExportIcon } from './icons/AnimatedIcons';
 
-const DEFAULT_LATEX = `% GraphCV - Professional Resume Template
+const DEFAULT_LATEX = `% Graph CV - Resume Template
 \\documentclass[10pt, letterpaper]{article}
 \\usepackage[utf8]{inputenc}
 \\usepackage{geometry}
@@ -20,19 +30,19 @@ const DEFAULT_LATEX = `% GraphCV - Professional Resume Template
 \\end{center}
 
 \\section*{Summary}
-Dynamic Software Engineer with a passion for building scalable web applications and intuitive user interfaces. Experienced in React, Node.js, and high-performance system design.
+Software Engineer focused on scalable web applications and maintainable user interfaces using React, Node.js, and distributed backend systems.
 
 \\section*{Experience}
 \\textbf{Senior Developer} | TechInnovate Solutions \\hfill Jan 2023 -- Present
 \\begin{itemize}
     \\item Engineered a microservices architecture that scaled to 2M+ users.
-    \\item Refactored legacy UI components into a modern design system using Tailwind and Framer Motion.
-    \\item Optimized build times by 40% through specialized CI/CD tuning.
+    \\item Refactored legacy UI components into a shared design system with Tailwind CSS.
+    \\item Reduced CI build times by 40\\% through pipeline caching and parallel jobs.
 \\end{itemize}
 
 \\textbf{Software Engineer} | FutureScope Corp \\hfill June 2021 -- Dec 2022
 \\begin{itemize}
-    \\item Developed 15+ high-performance React features for enterprise clients.
+    \\item Developed 15+ React features for enterprise customer workflows.
     \\item Implemented real-time data sync protocols reducing latency by 150ms.
 \\end{itemize}
 
@@ -41,61 +51,59 @@ Dynamic Software Engineer with a passion for building scalable web applications 
 Institute of Technology, New Delhi
 
 \\section*{Skills}
-\\textbf{Languages:} JavaScript, TypeScript, Python, Python, C++, SQL. \\\\
-\\textbf{Frameworks:} React, Next.js, Express, Tailwind CSS, shadcn/ui. \\\\
-\\textbf{Tools:} Git, Docker, Kubernetes, AWS, Google Cloud, Figma.
+\\textbf{Languages:} JavaScript, TypeScript, Python, C++, SQL. \\\\
+\\textbf{Frameworks:} React, Next.js, Express, Tailwind CSS. \\\\
+\\textbf{Tools:} Git, Docker, Kubernetes, AWS, Google Cloud.
 
 \\end{document}`;
 
 export default function ResumeBuilder() {
+  const { theme } = useTheme();
   const [texCode, setTexCode] = useState(DEFAULT_LATEX);
   const [pdfUrl, setPdfUrl] = useState(null);
   const [isCompiling, setIsCompiling] = useState(true);
   const [error, setError] = useState(null);
-  const [activePane, setActivePane] = useState('both'); // 'editor', 'preview', 'both'
-  
+  const [activePane, setActivePane] = useState('both');
+
   const workerRef = useRef(null);
-  const debounceTimerRef = useRef(null);
-  const navigate = useNavigate();
+  const pdfUrlRef = useRef(null);
 
   useEffect(() => {
-    // Initialize worker
     try {
       const workerUrl = new URL('/latexWorker.js', window.location.origin);
       workerRef.current = new Worker(workerUrl);
-      console.log("LaTeX Worker initialized at:", workerUrl.href);
     } catch (err) {
-      console.error("Worker initialization failed:", err);
-      setError("Failed to initialize system worker.");
+      console.error('Worker initialization failed:', err);
+      setError('Failed to initialize LaTeX compiler.');
+      setIsCompiling(false);
       return;
     }
-    
+
     workerRef.current.onmessage = (event) => {
-      console.log("Worker message received:", event.data.type);
       if (event.data.type === 'SUCCESS') {
-        if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+        if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current);
         const newUrl = URL.createObjectURL(event.data.pdfBlob);
+        pdfUrlRef.current = newUrl;
         setPdfUrl(newUrl);
         setIsCompiling(false);
         setError(null);
       } else if (event.data.type === 'ERROR') {
-        console.error("Compilation Error:", event.data.message);
+        console.error('Compilation Error:', event.data.message);
         setError(event.data.message);
         setIsCompiling(false);
       }
     };
 
-    // Initial compile
     workerRef.current.postMessage({ code: texCode });
 
     return () => {
-      workerRef.current.terminate();
-      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+      if (workerRef.current) workerRef.current.terminate();
+      if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current);
     };
   }, []);
 
   const handleEditorChange = useCallback((value) => {
-    setTexCode(value);
+    setTexCode(value ?? '');
   }, []);
 
   const handleCompile = () => {
@@ -116,196 +124,179 @@ export default function ResumeBuilder() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-140px)] gap-6">
-      {/* Integrated Header */}
-      <div className="flex items-center justify-between border-b border-white/5 pb-6">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-3">
-             <div className="p-2 bg-primary/10 rounded-lg border border-primary/20">
-               <Code2 size={20} className="text-primary" />
-             </div>
-             <h1 className="text-3xl font-black text-on-surface tracking-tighter">LaTeX Build Suite</h1>
-          </div>
-          <p className="text-on-surface-variant text-xs font-medium uppercase tracking-widest">Enterprise Pattern Architect v1.0</p>
-        </div>
-
-        <div className="flex items-center gap-4">
-           {/* Generate Button */}
-           <button 
-             onClick={handleCompile}
-             disabled={isCompiling}
-             className={`flex items-center gap-3 px-6 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-[0.2em] transition-all bg-secondary text-on-surface hover:brightness-110 shadow-lg border border-white/10 ${
-               isCompiling ? 'opacity-50 cursor-not-allowed' : ''
-             }`}
-           >
-              <Sparkles size={14} className={isCompiling ? 'animate-spin' : ''} />
-              Generate Result
-           </button>
-
-           <div className="h-8 w-px bg-white/10" />
-
-           {/* Compilation Status */}
-           <div className="flex items-center gap-3 px-4 py-2 rounded-xl bg-surface-low border border-white/5">
-              {isCompiling ? (
-                <>
-                  <Loader2 size={14} className="animate-spin text-primary" />
-                  <span className="text-[10px] font-black uppercase text-on-surface-variant tracking-widest animate-pulse">Synthesizing...</span>
-                </>
-              ) : error ? (
-                <>
-                  <Terminal size={14} className="text-error" />
-                  <span className="text-[10px] font-black uppercase text-error tracking-widest">Logic Conflict Detected</span>
-                </>
-              ) : (
-                <>
-                  <Zap size={14} className="text-green-400" />
-                  <span className="text-[10px] font-black uppercase text-green-400 tracking-widest">Pattern Stable</span>
-                </>
-              )}
-           </div>
-
-           <div className="h-8 w-px bg-white/10" />
-
-           <button 
-             onClick={downloadPdf}
-             disabled={!pdfUrl || isCompiling}
-             className={`flex items-center gap-3 px-6 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-[0.2em] transition-all ${
-               !pdfUrl || isCompiling 
-               ? 'bg-surface-highest text-on-surface-variant opacity-50 cursor-not-allowed' 
-               : 'bg-primary text-on-primary hover:brightness-110 accent-glow-primary'
-             }`}
-           >
-              <Download size={14} />
-              Export PDF
-           </button>
+    <div className="flex flex-col gap-4 lg:h-[calc(100vh-148px)] min-h-[640px]">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] leading-[1.15] text-ink">
+            LaTeX Editor
+          </h1>
+          <p className="text-sm font-normal text-ink-secondary mt-1 leading-[1.6]">
+            Write your resume, preview the compiled document, and export a clean PDF.
+          </p>
         </div>
       </div>
 
-      <div className="flex-1 flex overflow-hidden rounded-3xl border border-white/10 bg-[#0b0f10] shadow-2xl relative">
-        {/* Editor Container */}
-        <div className={`flex-1 flex flex-col border-r border-white/5 transition-all duration-500 overflow-hidden ${
-          activePane === 'preview' ? 'hidden' : 'flex'
-        }`}>
-          <div className="bg-surface-high border-b border-white/5 px-6 py-3 flex items-center justify-between">
-             <div className="flex items-center gap-3">
-               <Terminal size={14} className="text-primary" />
-               <span className="text-[10px] font-bold font-mono tracking-widest text-on-surface-variant">SOURCE: main.tex</span>
-             </div>
-             <div className="flex gap-1.5 grayscale opacity-30">
-                <div className="w-1.5 h-1.5 rounded-full bg-white" />
-                <div className="w-1.5 h-1.5 rounded-full bg-white" />
-                <div className="w-1.5 h-1.5 rounded-full bg-white" />
-             </div>
+      <div className="flex-1 glass-surface rounded-2xl overflow-hidden flex flex-col min-h-[560px]">
+        <div className="min-h-[54px] px-3.5 sm:px-4 py-2 sm:py-0 glass-elevated border-b border-hairline flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 text-[13px] font-medium text-ink">
+              <FileText size={14} strokeWidth={1.6} className="text-ink-muted" />
+              <span>Resume Document</span>
+            </div>
+            <span className="h-3.5 w-px bg-hairline" aria-hidden="true" />
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium">
+              {isCompiling ? (
+                <>
+                  <Loader2 size={12} className="animate-spin text-brand" />
+                  <span className="text-ink-secondary">Updating preview...</span>
+                </>
+              ) : error ? (
+                <>
+                  <ShieldAlert size={12} className="text-danger" />
+                  <span className="text-danger">Needs attention</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 size={12} className="text-success" />
+                  <span className="text-ink-secondary">Ready</span>
+                </>
+              )}
+            </div>
           </div>
-          <div className="flex-1">
-             <Editor
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label="Editor layout"
+              className="inline-flex items-center p-0.5 h-8 rounded-[11px] glass-input"
+            >
+              {[
+                { id: 'editor', label: 'Editor only', icon: Code2 },
+                { id: 'both', label: 'Split view', icon: Split },
+                { id: 'preview', label: 'Preview only', icon: Eye },
+              ].map((pane) => {
+                const Icon = pane.icon;
+                const active = activePane === pane.id;
+                return (
+                  <button
+                    key={pane.id}
+                    type="button"
+                    onClick={() => setActivePane(pane.id)}
+                    aria-label={pane.label}
+                    aria-pressed={active}
+                    className={`inline-flex items-center justify-center w-7 h-6 rounded-[8px] transition-colors duration-150 cursor-pointer ${
+                      active
+                        ? 'glass-elevated text-ink'
+                        : 'text-ink-muted hover:text-ink border border-transparent'
+                    }`}
+                  >
+                    <Icon size={13} strokeWidth={1.6} />
+                  </button>
+                );
+              })}
+            </div>
+
+            <GlassButton
+              variant="secondary"
+              size="xs"
+              onClick={handleCompile}
+              disabled={isCompiling}
+            >
+              <Play size={12} strokeWidth={1.8} />
+              <span>Compile</span>
+            </GlassButton>
+
+            <GlassButton
+              variant="primary"
+              size="xs"
+              onClick={downloadPdf}
+              disabled={!pdfUrl || isCompiling}
+              icon={AnimatedExportIcon}
+            >
+              Export PDF
+            </GlassButton>
+          </div>
+        </div>
+
+        <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
+          <div
+            className={`flex-1 flex flex-col min-w-0 min-h-[360px] lg:min-h-0 ${
+              activePane === 'preview' ? 'hidden' : 'flex'
+            } ${activePane === 'both' ? 'border-b lg:border-b-0 lg:border-r border-hairline' : ''} ${
+              theme === 'dark' ? 'bg-[#0A0D13]' : 'bg-white'
+            }`}
+          >
+            <div className="flex-1 min-h-0">
+              <Editor
                 height="100%"
                 defaultLanguage="latex"
-                theme="vs-dark"
+                theme={theme === 'dark' ? 'vs-dark' : 'light'}
                 value={texCode}
                 onChange={handleEditorChange}
-                options={{ 
-                  wordWrap: "on", 
+                options={{
+                  wordWrap: 'on',
                   minimap: { enabled: false },
-                  fontSize: 14,
-                  padding: { top: 20 },
-                  backgroundColor: '#0b0f10',
+                  fontSize: 13,
+                  fontFamily: 'Geist Mono, ui-monospace, monospace',
+                  padding: { top: 16, bottom: 16 },
                   lineNumbers: 'on',
                   roundedSelection: true,
                   scrollBeyondLastLine: false,
                   automaticLayout: true,
-                  scrollbar: {
-                    vertical: 'hidden',
-                    horizontal: 'hidden'
-                  }
                 }}
-             />
-          </div>
-        </div>
-
-        {/* Floating View Controls */}
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-1 p-1 rounded-2xl bg-surface-low border border-white/10 shadow-2xl backdrop-blur-xl z-20">
-           <button 
-             onClick={() => setActivePane('editor')}
-             className={`p-2.5 rounded-xl transition-all ${activePane === 'editor' ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:text-on-surface'}`}
-           >
-             <Code2 size={18} />
-           </button>
-           <button 
-             onClick={() => setActivePane('both')}
-             className={`p-2.5 rounded-xl transition-all ${activePane === 'both' ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:text-on-surface'}`}
-           >
-             <Split size={18} />
-           </button>
-           <button 
-             onClick={() => setActivePane('preview')}
-             className={`p-2.5 rounded-xl transition-all ${activePane === 'preview' ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:text-on-surface'}`}
-           >
-             <Eye size={18} />
-           </button>
-        </div>
-
-        {/* Preview Container */}
-        <div className={`flex-1 flex flex-col bg-surface-lowest relative transition-all duration-500 ${
-          activePane === 'editor' ? 'hidden' : 'flex'
-        }`}>
-          {isCompiling && (
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm z-10 flex flex-col items-center justify-center gap-6 animate-in fade-in duration-300">
-               <div className="relative">
-                  <div className="w-16 h-16 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                     <Sparkles size={16} className="text-primary animate-pulse" />
-                  </div>
-               </div>
-               <div className="flex flex-col items-center gap-2">
-                  <span className="text-xs font-black uppercase tracking-[0.3em] text-white">Rendering Document</span>
-                  <span className="text-[10px] text-on-surface-variant font-mono animate-pulse">Syncing semantic patterns...</span>
-               </div>
+              />
             </div>
-          )}
+          </div>
 
-          {error && (
-            <div className="absolute inset-0 bg-error/5 z-10 flex flex-col items-center justify-center p-12 text-center gap-6 animate-in fade-in zoom-in duration-500">
-               <div className="w-20 h-20 rounded-full bg-error/10 flex items-center justify-center border border-error/20">
-                  <ShieldAlert size={32} className="text-error" />
-               </div>
-               <div className="flex flex-col gap-3">
-                  <h3 className="text-xl font-black text-on-surface tracking-tight uppercase italic">Compilation Failed</h3>
-                  <p className="text-xs text-on-surface-variant font-mono max-w-md leading-relaxed p-4 bg-black/40 rounded-xl border border-error/10">
+          <div
+            className={`flex-1 flex flex-col relative min-w-0 min-h-[360px] lg:min-h-0 bg-canvas/40 ${
+              activePane === 'editor' ? 'hidden' : 'flex'
+            }`}
+          >
+            {isCompiling && (
+              <div className="absolute inset-0 glass-elevated z-10 flex flex-col items-center justify-center gap-3 p-6">
+                <Loader2 size={20} className="text-brand animate-spin" />
+                <p className="text-xs font-medium text-ink-secondary">Preparing your PDF preview...</p>
+              </div>
+            )}
+
+            {error && !isCompiling && (
+              <div className="absolute inset-0 glass-elevated z-10 flex flex-col items-center justify-center p-8 text-center gap-4">
+                <div className="w-10 h-10 rounded-xl bg-danger-soft border border-danger/25 flex items-center justify-center">
+                  <ShieldAlert size={18} strokeWidth={1.6} className="text-danger" />
+                </div>
+                <div className="flex flex-col gap-2 max-w-md">
+                  <h2 className="text-sm font-medium text-ink">Unable to build preview</h2>
+                  <p className="text-xs text-ink-secondary leading-relaxed p-3 rounded-xl glass-input">
                     {error}
                   </p>
-                  <button 
-                    onClick={() => handleEditorChange(texCode)}
-                    className="text-[10px] font-black uppercase text-error tracking-widest hover:underline mt-4"
-                  >
-                    Force Re-Synthesize
-                  </button>
-               </div>
-            </div>
-          )}
-          
-          {pdfUrl ? (
-            <iframe 
-              src={pdfUrl + "#toolbar=0&navpanes=0"} 
-              className="w-full h-full border-none bg-white" 
-              title="GraphCV Output" 
-            />
-          ) : !isCompiling && (
-            <div className="flex-1 flex flex-col items-center justify-center p-20 text-center gap-8">
-              <div className="w-24 h-24 rounded-[3rem] bg-surface-high border border-white/5 flex items-center justify-center group">
-                 <Zap size={32} className="text-on-surface-variant group-hover:scale-110 transition-transform duration-500" />
+                </div>
+                <GlassButton variant="secondary" size="sm" onClick={handleCompile}>
+                  Try again
+                </GlassButton>
               </div>
-              <div className="flex flex-col gap-2">
-                <h3 className="text-2xl font-black text-on-surface tracking-tighter uppercase italic">Ready to Manifest</h3>
-                <p className="text-sm text-on-surface-variant max-w-sm font-medium">
-                  Modify the source pattern on the left. The high-fidelity PDF output will materialize here.
-                </p>
-              </div>
-            </div>
-          )}
+            )}
+
+            {pdfUrl ? (
+              <iframe
+                src={pdfUrl + '#toolbar=0&navpanes=0'}
+                className="w-full h-full border-none bg-white"
+                title="Graph CV PDF Preview"
+              />
+            ) : (
+              !isCompiling &&
+              !error && (
+                <div className="flex-1 flex flex-col items-center justify-center p-10 text-center gap-1.5">
+                  <p className="text-sm font-medium text-ink">No preview yet</p>
+                  <p className="text-xs text-ink-muted max-w-xs">
+                    Select Compile to render your resume preview.
+                  </p>
+                </div>
+              )
+            )}
+          </div>
         </div>
       </div>
     </div>
   );
 }
-

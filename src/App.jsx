@@ -1,5 +1,7 @@
 import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { MotionConfig, motion, useReducedMotion } from 'motion/react';
+import { DEFAULT_MOTION_TRANSITION, EASE_SILKY, DURATION } from './lib/motion';
 import Layout from './components/Layout';
 import Dashboard from './components/Dashboard';
 import RoasterView from './components/RoasterView';
@@ -16,111 +18,168 @@ import Signup from './components/Signup';
 import ResumeBuilder from './components/ResumeBuilder';
 import MyResumes from './components/MyResumes.jsx';
 import Upgrade from './components/Upgrade';
+import Contact from './pages/Contact';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './components/theme/PaperThemeTransition';
+import { PipelineLoader } from './components/ui/GraphCvLoaders';
 
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   useEffect(() => {
+    if (hash) return;
     window.scrollTo(0, 0);
-  }, [pathname]);
+  }, [pathname, hash]);
   return null;
 }
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
-  if (loading) return null;
+  if (loading) {
+    return (
+      <div className="py-20 flex items-center justify-center">
+        <PipelineLoader compact statusText="verifying session..." />
+      </div>
+    );
+  }
   if (!user) return <Navigate to="/login" replace />;
   return children;
 }
 
 function AppContent() {
+  const location = useLocation();
+  const shouldReduceMotion = useReducedMotion();
+
   return (
     <Layout>
       <ScrollToTop />
-      <Routes>
-        <Route path="/" element={<Dashboard />} />
+      <motion.div
+        key={location.pathname}
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: DURATION.surface, ease: EASE_SILKY }}
+      >
+        <Routes location={location}>
+          <Route path="/" element={<Dashboard />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
-        
-        {/* Protected Views */}
-        <Route path="/roaster" element={
-          <ProtectedRoute>
-            <RoasterView />
-          </ProtectedRoute>
-        } />
-        <Route path="/enhancer" element={
-          <ProtectedRoute>
-            <EnhancerView />
-          </ProtectedRoute>
-        } />
-        <Route path="/ats-match" element={
-          <ProtectedRoute>
-            <ATSMatcherView />
-          </ProtectedRoute>
-        } />
-        <Route path="/resume-builder" element={
-          <ProtectedRoute>
-            <ResumeBuilder />
-          </ProtectedRoute>
-        } />
-        <Route path="/my-resumes" element={
-          <ProtectedRoute>
-            <MyResumes />
-          </ProtectedRoute>
-        } />
-        <Route path="/upgrade" element={
-          <ProtectedRoute>
-            <Upgrade />
-          </ProtectedRoute>
-        } />
-        
-        <Route path="/roaster-history" element={
-          <ProtectedRoute>
-            <RoasterHistory />
-          </ProtectedRoute>
-        } />
-        <Route path="/enhancer-history" element={
-          <ProtectedRoute>
-            <EnhancerHistory />
-          </ProtectedRoute>
-        } />
-        <Route path="/ats-match-history" element={
-          <ProtectedRoute>
-            <ATSMatchHistory />
-          </ProtectedRoute>
-        } />
-        
-        <Route path="/roast-result-detail" element={
-          <ProtectedRoute>
-            <RoastResultDetail />
-          </ProtectedRoute>
-        } />
-        
-        <Route path="/atseval-result-detail" element={
-          <ProtectedRoute>
-            <ATSEvalResultDetail />
-          </ProtectedRoute>
-        } />
-        
-        <Route path="/enhancement-result-detail" element={
-          <ProtectedRoute>
-            <EnhancementResultDetail />
-          </ProtectedRoute>
-        } />
+        <Route path="/contact" element={<Contact />} />
 
-        {/* Fallback */}
+        <Route
+          path="/roaster"
+          element={
+            <ProtectedRoute>
+              <RoasterView />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/enhancer"
+          element={
+            <ProtectedRoute>
+              <EnhancerView />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/ats-match"
+          element={
+            <ProtectedRoute>
+              <ATSMatcherView />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/resume-builder"
+          element={
+            <ProtectedRoute>
+              <ResumeBuilder />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/my-resumes"
+          element={
+            <ProtectedRoute>
+              <MyResumes />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/upgrade"
+          element={
+            <ProtectedRoute>
+              <Upgrade />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/roaster-history"
+          element={
+            <ProtectedRoute>
+              <RoasterHistory />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/enhancer-history"
+          element={
+            <ProtectedRoute>
+              <EnhancerHistory />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/ats-match-history"
+          element={
+            <ProtectedRoute>
+              <ATSMatchHistory />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/roast-result-detail"
+          element={
+            <ProtectedRoute>
+              <RoastResultDetail />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/atseval-result-detail"
+          element={
+            <ProtectedRoute>
+              <ATSEvalResultDetail />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/enhancement-result-detail"
+          element={
+            <ProtectedRoute>
+              <EnhancementResultDetail />
+            </ProtectedRoute>
+          }
+        />
+
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+        </Routes>
+      </motion.div>
     </Layout>
   );
 }
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <AppContent />
-      </BrowserRouter>
-    </AuthProvider>
+    <MotionConfig reducedMotion="user" transition={DEFAULT_MOTION_TRANSITION}>
+      <ThemeProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <AppContent />
+          </BrowserRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    </MotionConfig>
   );
 }

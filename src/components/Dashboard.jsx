@@ -1,180 +1,216 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Flame, Sparkles, Scale, ArrowRight, Zap, Target, Code2 } from 'lucide-react';
+import { ArrowDown } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
+import HeroStagePreview from './landing/HeroStagePreview';
+import DualImageTile from './landing/DualImageTile';
+import ThreeNodeJudgeTile from './landing/ThreeNodeJudgeTile';
+import LatexEditorTile from './landing/LatexEditorTile';
+import JudgeVerdictTile from './landing/JudgeVerdictTile';
+import GlassButton from './ui/GlassButton';
+import { EASE_SILKY, DURATION } from '../lib/motion';
+import {
+  AnimatedScanJdIcon,
+  AnimatedGraphNodesIcon,
+  AnimatedRoastIcon,
+  AnimatedLatexIcon,
+  AnimatedArrowRightIcon,
+} from './icons/AnimatedIcons';
+
+const WORKSPACE_TOOLS = [
+  {
+    id: 'ats-match',
+    path: '/ats-match',
+    name: 'ATS Match',
+    summary: 'Upload your resume and target job description to score alignment and uncover missing skills.',
+    icon: AnimatedScanJdIcon,
+  },
+  {
+    id: 'enhancer',
+    path: '/enhancer',
+    name: 'Enhancer',
+    summary: 'Turn vague bullet points into concise, quantified achievements reviewed by specialized evaluators.',
+    icon: AnimatedGraphNodesIcon,
+  },
+  {
+    id: 'roaster',
+    path: '/roaster',
+    name: 'Roaster',
+    summary: 'Get candid, practical feedback on weak verbs, unclear ownership, and missing metrics.',
+    icon: AnimatedRoastIcon,
+  },
+  {
+    id: 'resume-builder',
+    path: '/resume-builder',
+    name: 'LaTeX Editor',
+    summary: 'Write your resume with live preview and export a clean, print-ready PDF.',
+    icon: AnimatedLatexIcon,
+  },
+];
+
+const EASE_OUT = EASE_SILKY;
+
+function ToolCard({ tool, user, onOpen }) {
+  const [hovered, setHovered] = useState(false);
+  const Icon = tool.icon;
+
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(tool.path)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setHovered(true)}
+      onBlur={() => setHovered(false)}
+      className="group glass-surface-hover text-left p-6 rounded-2xl flex flex-col justify-between gap-6 cursor-pointer hover:-translate-y-0.5"
+    >
+      <div className="flex flex-col gap-3.5">
+        <div className="w-10 h-10 rounded-xl glass-input flex items-center justify-center">
+          <Icon
+            size={18}
+            hovered={hovered}
+            className="text-ink-secondary group-hover:text-brand transition-colors duration-200"
+          />
+        </div>
+        <div>
+          <h3 className="text-[15.5px] font-medium tracking-[-0.015em] text-ink">
+            {tool.name}
+          </h3>
+          <p className="text-[13.5px] font-normal text-ink-secondary leading-[1.6] mt-1.5">
+            {tool.summary}
+          </p>
+        </div>
+      </div>
+      <span className="inline-flex items-center gap-1.5 text-[13px] font-medium tracking-[-0.01em] text-ink-secondary group-hover:text-ink transition-colors duration-200">
+        <span>{user ? 'Open' : 'Sign in'}</span>
+        <AnimatedArrowRightIcon size={13} hovered={hovered} />
+      </span>
+    </button>
+  );
+}
 
 export default function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const tools = [
-    {
-      id: 'roaster',
-      path: '/roaster',
-      name: 'Resume Roast',
-      tagline: 'Identity Audit',
-      description: 'Advanced analysis that exposes weak professional phrasing with brutal efficiency.',
-      icon: Flame,
-      color: 'text-error',
-      bgColor: 'bg-error/10',
-      accentColor: 'group-hover:border-error/30'
-    },
-    {
-      id: 'enhancer',
-      path: '/enhancer',
-      name: 'Smart Enhancer',
-      tagline: 'Semantic Lift',
-      description: 'Driven phrasing refinement that upgrades your narrative impact through high-performance vocabulary.',
-      icon: Sparkles,
-      color: 'text-tertiary',
-      bgColor: 'bg-tertiary/10',
-      accentColor: 'group-hover:border-tertiary/30'
-    },
-    {
-      id: 'ats-match',
-      path: '/ats-match',
-      name: 'ATS Alignment',
-      tagline: 'Pattern Sync',
-      description: 'Algorithmic compatibility scoring that syncs your profile with enterprise job description logic.',
-      icon: Scale,
-      color: 'text-secondary',
-      bgColor: 'bg-secondary/10',
-      accentColor: 'group-hover:border-secondary/30'
-    },
-    {
-      id: 'resume-builder',
-      path: '/resume-builder',
-      name: 'LaTeX Builder',
-      tagline: 'Pattern Architect',
-      description: 'Direct document synthesis using industry-standard LaTeX protocols for high-fidelity professional patterns.',
-      icon: Code2,
-      color: 'text-primary',
-      bgColor: 'bg-primary/10',
-      accentColor: 'group-hover:border-primary/30'
+  const handleScrollToWorkflow = () => {
+    const el = document.getElementById('how-it-works');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  ];
+  };
 
   return (
-    <div className="flex flex-col gap-24 overflow-hidden">
-      {/* minimalist Hero Section */}
-      <section className="relative pt-12 pb-16 flex flex-col items-center">
+    <div className="flex flex-col gap-24 md:gap-28 pb-16">
+      <section className="relative pt-10 sm:pt-16 pb-2">
         <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-[10px] font-bold uppercase tracking-widest mb-10"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: DURATION.reveal, ease: EASE_OUT }}
+          className="flex flex-col items-center text-center gap-6 max-w-3xl mx-auto"
         >
-          <Zap size={12} fill="currentColor" />
-          Industry Grade Professional Intelligence
+          <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-semibold tracking-[-0.03em] leading-[1.08] text-ink">
+            Evaluate, refine, and typeset your resume for every role.
+          </h1>
+
+          <p className="text-[15.5px] sm:text-base font-normal text-ink-secondary leading-[1.6] max-w-2xl">
+            Graph CV reads screenshots of your resume and target job description to deliver candid
+            roasts, ATS alignment scores, and quantified bullet rewrites synthesized by three
+            focused reviewers and a Final Verdict. When your edits are ready, write, preview, and
+            export your final PDF in the built-in LaTeX editor.
+          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <GlassButton
+              as={Link}
+              to={user ? '/ats-match' : '/signup'}
+              variant="primary"
+              size="lg"
+              iconRight={AnimatedArrowRightIcon}
+            >
+              {user ? 'Open ATS Match' : 'Get started'}
+            </GlassButton>
+
+            {user ? (
+              <GlassButton
+                as={Link}
+                to="/resume-builder"
+                variant="secondary"
+                size="lg"
+              >
+                Open LaTeX Editor
+              </GlassButton>
+            ) : (
+              <GlassButton
+                variant="secondary"
+                size="lg"
+                onClick={handleScrollToWorkflow}
+              >
+                <span>How it works</span>
+                <ArrowDown size={15} strokeWidth={1.8} />
+              </GlassButton>
+            )}
+          </div>
         </motion.div>
 
-        <motion.h1 
-          className="text-6xl md:text-8xl font-black text-on-surface mb-8 tracking-tighter leading-[0.85] text-center"
-          initial={{ opacity: 0, y: 30 }}
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
+          transition={{ duration: DURATION.reveal + 0.06, delay: 0.08, ease: EASE_OUT }}
+          className="mt-14 sm:mt-16"
         >
-          Your Professional <br />
-          <span className="text-transparent bg-clip-text bg-linear-to-r from-primary via-primary-container to-secondary">Final Form.</span>
-        </motion.h1>
-
-        <motion.p 
-          className="text-lg md:text-xl text-on-surface-variant max-w-xl mx-auto mb-12 leading-relaxed font-medium text-center"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-        >
-          We engineer high-performance data patterns to ensure your career data 
-          outperforms standard enterprise heuristics.
-        </motion.p>
-
-        {!user && (
-          <motion.div 
-            className="flex flex-col sm:flex-row gap-4 items-center"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.4 }}
-          >
-            <Link 
-              to="/login"
-              className="bg-primary text-on-primary font-bold px-10 py-5 rounded-xl hover:brightness-110 transition-all accent-glow-primary shadow-xl"
-            >
-              Get Started Free
-            </Link>
-          </motion.div>
-        )}
+          <HeroStagePreview />
+        </motion.div>
       </section>
 
-      {/* Modern Feature Cards */}
-      <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {tools.map((tool, index) => (
-          <motion.div
-            key={tool.id}
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 + index * 0.1 }}
-            onClick={() => navigate(tool.path)}
-            className={`group relative p-10 rounded-2xl bg-surface-lowest border border-white/5 transition-all duration-500 hover:bg-surface-low cursor-pointer overflow-hidden ${tool.accentColor}`}
-          >
-            <div className={`w-14 h-14 rounded-2xl ${tool.bgColor} flex items-center justify-center mb-10 group-hover:scale-110 transition-transform duration-500`}>
-              <tool.icon className={tool.color} size={28} />
-            </div>
+      <section id="how-it-works" className="flex flex-col gap-8 scroll-mt-24">
+        <div className="flex flex-col gap-2 max-w-xl">
+          <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] leading-[1.15] text-ink">
+            Built around how you actually apply
+          </h2>
+          <p className="text-sm sm:text-[15px] font-normal text-ink-secondary leading-[1.6]">
+            Explore how your resume and job description move from intake to actionable feedback
+            and clean PDF export.
+          </p>
+        </div>
 
-            <div className="flex flex-col gap-1 mb-4">
-              <span className={`text-[10px] font-black uppercase tracking-widest ${tool.color} opacity-60`}>{tool.tagline}</span>
-              <h3 className="text-2xl font-black text-on-surface">{tool.name}</h3>
-            </div>
-
-            <p className="text-on-surface-variant text-sm leading-7 mb-10 font-medium">
-              {tool.description}
-            </p>
-
-            <div className="flex items-center gap-2 text-xs font-bold text-on-surface group-hover:text-primary transition-colors">
-              {user ? 'Initialize Analysis' : 'Login to Access'}
-              <ArrowRight size={14} className="opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300" />
-            </div>
-          </motion.div>
-        ))}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+          <DualImageTile />
+          <ThreeNodeJudgeTile />
+          <LatexEditorTile />
+          <JudgeVerdictTile />
+        </div>
       </section>
 
-
-      {/* Proof/Telemetry Mockup (Cleaner) */}
-      <section className="mt-12 p-1 border border-white/5 bg-surface-low rounded-3xl">
-        <div className="bg-surface-lowest border border-white/10 rounded-[calc(1.5rem-1px)] p-12 flex flex-col md:flex-row items-center gap-16 overflow-hidden relative">
-          <div className="flex-1 flex flex-col gap-6 relative z-10">
-            <h2 className="text-4xl font-black text-on-surface tracking-tighter leading-none">
-              High-Performance <br /> Career Metrics.
+      <section id="tools" className="flex flex-col gap-6 scroll-mt-24">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-hairline pb-4">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-semibold tracking-[-0.025em] leading-[1.15] text-ink">
+              Workspace tools
             </h2>
-            <p className="text-on-surface-variant leading-relaxed font-medium text-sm">
-              Our optimization engine processes your data against 4,000+ top-tier job 
-              architectures to provide a true enterprise-readiness score.
+            <p className="text-sm font-normal text-ink-secondary mt-1.5 leading-[1.6]">
+              {user
+                ? 'Jump straight into any review workflow or open the LaTeX editor.'
+                : 'Sign in to upload documents, review results, and keep your history saved.'}
             </p>
-            <div className="flex gap-12 mt-4">
-              <div className="flex flex-col">
-                <span className="text-xl font-black text-primary">99.8%</span>
-                <span className="text-[10px] uppercase tracking-widest text-on-surface-variant font-bold">Accuracy</span>
-              </div>
-              <div className="flex flex-col">
-                <span className="text-xl font-black text-secondary">40ms</span>
-                <span className="text-[10px] uppercase tracking-widest text-on-surface-variant font-bold">Latency</span>
-              </div>
-            </div>
           </div>
+          {!user && (
+            <GlassButton as={Link} to="/login" variant="ghost" size="sm">
+              Sign in to workspace
+            </GlassButton>
+          )}
+        </div>
 
-          <div className="flex-1 w-full bg-[#0b0f10] border border-white/10 rounded-2xl p-8 font-mono text-xs text-on-surface-variant/40 leading-relaxed shadow-2xl">
-            <div className="flex items-center gap-4 mb-6 border-b border-white/5 pb-4">
-               <Target size={14} className="text-primary" />
-               <span className="tracking-widest uppercase font-bold text-[10px]">Realtime Telemetry</span>
-            </div>
-            <p className="text-primary/70">$ systemctl start optimization-engine</p>
-            <p className="mt-2">&gt; Scanning semantic nodes...</p>
-            <p className="text-error mt-1">[WARN] Profile density insufficient</p>
-            <p className="text-green-400 mt-1">[OK] Pattern match found: "Lead Developer"</p>
-            <p className="mt-6 flex items-center gap-2">
-              <span className="w-1 h-1 bg-primary rounded-full animate-ping" />
-              <span>Engine Status: Active</span>
-            </p>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {WORKSPACE_TOOLS.map((tool) => (
+            <ToolCard
+              key={tool.id}
+              tool={tool}
+              user={user}
+              onOpen={(path) => navigate(path)}
+            />
+          ))}
         </div>
       </section>
     </div>

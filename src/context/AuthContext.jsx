@@ -6,16 +6,13 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Get the base API URL from Vite environment variables
   const API_BASE_URL = import.meta.env.VITE_API_URL;
 
   useEffect(() => {
-    // Check if user is already logged in (local storage)
     const initializeAuth = async () => {
       const storedUser = localStorage.getItem('saas_suite_user');
       if (storedUser) {
         setUser(JSON.parse(storedUser));
-        // Verify with backend
         await getCurrentUser();
       } else {
         setLoading(false);
@@ -30,12 +27,11 @@ export function AuthProvider({ children }) {
         credentials: 'include'
       });
       const result = await response.json();
-      
+
       if (response.ok && result.data) {
         setUser(result.data);
         localStorage.setItem('saas_suite_user', JSON.stringify(result.data));
       } else {
-        // If unauthorized or error, clear session
         logout();
       }
     } catch (error) {
@@ -50,12 +46,12 @@ export function AuthProvider({ children }) {
       const response = await fetch(`${API_BASE_URL}/users/api/v1/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include', // Important for cookies
+        credentials: 'include',
         body: JSON.stringify({ email, password }),
       });
-      
+
       const result = await response.json();
-      
+
       if (response.ok && result.data && result.data.user) {
         const userData = result.data.user;
         setUser(userData);
@@ -77,9 +73,9 @@ export function AuthProvider({ children }) {
         credentials: 'include',
         body: JSON.stringify(userData)
       });
-      
+
       const result = await response.json();
-      
+
       if (response.ok) {
         return { success: true };
       } else {

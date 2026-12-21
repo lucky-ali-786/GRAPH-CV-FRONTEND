@@ -1,8 +1,26 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { ArrowLeft, Target, ShieldAlert, FileText, Briefcase, Zap, Terminal, Search, CheckCircle2, ChevronRight, AlertCircle, Image as ImageIcon } from 'lucide-react';
-
+import { ArrowLeft, FileText, Briefcase, ShieldAlert, AlignLeft } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import GlassButton from '../ui/GlassButton';
+import { EASE_SILKY, DURATION } from '../../lib/motion';
+
+function formatStatus(status) {
+  if (!status) return 'Pending';
+  const normalized = String(status).toUpperCase();
+  if (normalized === 'COMPLETED') return 'Completed';
+  if (normalized === 'FAILED') return 'Failed';
+  if (normalized === 'PROCESSING' || normalized === 'ACTIVE') return 'In progress';
+  if (normalized === 'PENDING' || normalized === 'WAITING') return 'Pending';
+  const lower = String(status).toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+function formatType(type) {
+  if (!type) return '';
+  const cleaned = String(type).replace(/[_-]+/g, ' ').toLowerCase();
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
 
 export default function ATSEvalResultDetail() {
   const navigate = useNavigate();
@@ -12,195 +30,156 @@ export default function ATSEvalResultDetail() {
   if (!data) {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-4">
-        <p className="text-on-surface-variant font-medium text-lg italic">No evaluation data found.</p>
-        <button 
-          onClick={() => navigate('/ats-match-history')}
-          className="text-secondary font-bold hover:underline uppercase tracking-widest text-xs"
-        >
-          Return to History
-        </button>
+        <p className="text-sm text-ink-secondary">No evaluation data found.</p>
+        <GlassButton variant="secondary" size="sm" onClick={() => navigate('/ats-match-history')}>
+          Return to ATS History
+        </GlassButton>
       </div>
     );
   }
 
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-  };
-
   const hasResult = data.status === 'COMPLETED' && data.result;
   const result = hasResult ? data.result : {};
 
+  const scoreValue = result.overall_score;
+  const scoreColor =
+    scoreValue >= 80
+      ? 'text-(--pass-text)'
+      : scoreValue >= 60
+      ? 'text-(--warn-text)'
+      : 'text-(--crit-text)';
+
+  const statusColor =
+    data.status === 'COMPLETED'
+      ? 'text-(--pass-text)'
+      : data.status === 'FAILED'
+      ? 'text-(--crit-text)'
+      : 'text-ink-secondary';
+
   return (
-    <div className="flex flex-col gap-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {/* Dynamic Navigation Header */}
-      <div className="flex items-center justify-between border-b border-white/10 pb-8">
-        <button 
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: DURATION.surface, ease: EASE_SILKY }}
+      className="flex flex-col gap-7"
+    >
+      <div className="flex items-center justify-between border-b border-hairline pb-5">
+        <GlassButton
+          variant="secondary"
+          size="sm"
+          icon={ArrowLeft}
           onClick={() => navigate(-1)}
-          className="group flex items-center gap-3 text-on-surface-variant hover:text-secondary transition-all px-5 py-2.5 rounded-2xl hover:bg-secondary/5 border border-transparent hover:border-secondary/20"
         >
-          <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
-          <span className="text-xs font-black uppercase tracking-[0.2em]">Exit to Archive</span>
-        </button>
+          Back
+        </GlassButton>
 
-        <div className="flex items-center gap-6">
-           <div className="hidden sm:flex flex-col items-end">
-             <span className="text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] opacity-40">Verification Protocol</span>
-             <span className="text-xs font-bold text-secondary uppercase tracking-widest">{data.jobId} // SYNCED</span>
-           </div>
-           <div className="h-10 w-px bg-white/10" />
-           <div className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border ${
-             data.status === 'COMPLETED' ? 'bg-green-500/10 text-green-400 border-green-500/20' : 'bg-error/10 text-error border-error/20'
-           }`}>
-             {data.status}
-           </div>
+        <div className="flex items-center gap-3 text-[13px]">
+          {data.type && (
+            <span className="text-ink-muted hidden sm:inline">{formatType(data.type)}</span>
+          )}
+          <span className={`font-medium ${statusColor}`}>{formatStatus(data.status)}</span>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-12">
-        {/* Left: Component Patterns (Images) */}
-        <div className="xl:col-span-12 flex flex-col gap-10">
-           <div className="grid grid-cols-1 md:grid-cols-12 gap-12">
-              {/* Resume Image */}
-              <div className="md:col-span-6 flex flex-col gap-4">
-                 <div className="flex items-center justify-between px-2">
-                    <div className="flex items-center gap-3 text-primary">
-                       <FileText size={18} />
-                       <h3 className="text-xs font-black uppercase tracking-[0.2em]">Candidate Pattern</h3>
-                    </div>
-                 </div>
-                 <div className="glass-panel p-2 rounded-[2.5rem] border-white/10 bg-black/40 overflow-hidden group shadow-2xl">
-                    <div className="relative rounded-[2rem] overflow-hidden border border-white/5 max-h-[60vh] overflow-y-auto custom-scrollbar bg-surface-lowest">
-                       <img 
-                          src={data.resumeLinkUsed} 
-                          alt="Resume Image" 
-                          className="w-full h-auto object-contain hover:scale-[1.03] transition-transform duration-700" 
-                          referrerPolicy="no-referrer"
-                       />
-                    </div>
-                 </div>
-              </div>
-
-              {/* JD Image */}
-              <div className="md:col-span-6 flex flex-col gap-4">
-                 <div className="flex items-center justify-between px-2">
-                    <div className="flex items-center gap-3 text-secondary">
-                       <Briefcase size={18} />
-                       <h3 className="text-xs font-black uppercase tracking-[0.2em]">Requirement Logic</h3>
-                    </div>
-                 </div>
-                 <div className="glass-panel p-2 rounded-[2.5rem] border-white/10 bg-black/40 overflow-hidden group shadow-2xl">
-                    <div className="relative rounded-[2rem] overflow-hidden border border-white/5 max-h-[60vh] overflow-y-auto custom-scrollbar bg-surface-lowest text-on-surface-variant flex items-center justify-center italic text-sm">
-                       {data.jd ? (
-                         <img 
-                            src={data.jd} 
-                            alt="JD Image" 
-                            className="w-full h-auto object-contain hover:scale-[1.03] transition-transform duration-700" 
-                            referrerPolicy="no-referrer"
-                         />
-                       ) : (
-                         "JD Pattern Image Data Unavailable"
-                       )}
-                    </div>
-                 </div>
-              </div>
-           </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center gap-2 text-[13px] font-medium text-ink-secondary">
+            <FileText size={14} strokeWidth={1.65} className="text-ink-muted" />
+            Resume image
+          </div>
+          <div className="glass-surface rounded-2xl p-2.5">
+            <div className="rounded-xl overflow-hidden max-h-[55vh] overflow-y-auto bg-canvas/70 border border-hairline">
+              <img
+                src={data.resumeLinkUsed}
+                alt="Resume submitted for evaluation"
+                className="w-full h-auto object-contain"
+                referrerPolicy="no-referrer"
+              />
+            </div>
+          </div>
         </div>
 
-        {/* Bottom Panel: Evaluation Intelligence */}
-        <div className="xl:col-span-12 grid grid-cols-1 lg:grid-cols-12 gap-12 mt-4 pt-12 border-t border-white/5">
-           {/* Detailed Scores & Fit */}
-           <div className="lg:col-span-4 flex flex-col gap-8">
-              <header className="flex flex-col gap-2">
-                 <h2 className="text-4xl font-black text-on-surface tracking-tighter uppercase italic leading-none">Match Statistics</h2>
-                 <p className="text-[10px] text-on-surface-variant font-bold uppercase tracking-widest leading-relaxed">Algorithmic alignment probability based on dual image logic.</p>
-              </header>
-
-              <div className="grid grid-cols-1 gap-6">
-                 <div className="p-10 rounded-[3rem] bg-secondary/10 border border-secondary/20 flex flex-col items-center justify-center text-center group shadow-xl">
-                    <span className="text-[11px] font-black uppercase text-secondary/60 tracking-[0.3em] mb-4">Alignment Score</span>
-                    <span className="text-8xl font-black text-secondary tracking-tighter leading-none group-hover:scale-105 transition-transform duration-500">{result.overall_score || '--'}</span>
-                    <div className="mt-8 flex flex-col gap-1">
-                       <span className="text-[10px] font-black uppercase text-on-surface/40 tracking-widest">Global Fit Determination:</span>
-                       <span className="text-xl font-bold text-on-surface tracking-tight uppercase">{result.final_fit || 'Pending...'}</span>
-                    </div>
-                 </div>
-
-                 {result.critical_flags && result.critical_flags.length > 0 && (
-                   <div className="p-8 rounded-[2rem] bg-error/5 border border-error/10 flex flex-col gap-4">
-                      <div className="flex items-center gap-3 text-error">
-                         <ShieldAlert size={20} />
-                         <span className="text-[10px] font-black uppercase tracking-[0.2em]">Risk Factors Detected</span>
-                      </div>
-                      <div className="flex flex-col gap-3">
-                         {result.critical_flags.map((flag, idx) => (
-                           <div key={idx} className="bg-error/10 border border-error/20 p-4 rounded-xl text-xs font-medium text-error flex gap-3 italic">
-                              <span className="opacity-40">///</span>
-                              {flag}
-                           </div>
-                         ))}
-                      </div>
-                   </div>
-                 )}
-              </div>
-           </div>
-
-           {/* Executive Narrative */}
-           <div className="lg:col-span-8 flex flex-col gap-8">
-              <div className="h-full flex flex-col gap-8">
-                 <div className="bg-[#0b0f10] border border-white/10 rounded-[3rem] overflow-hidden flex-1 shadow-2xl flex flex-col">
-                    <div className="bg-surface-high border-b border-white/5 px-10 py-6 flex items-center justify-between">
-                       <div className="flex items-center gap-4">
-                          <Terminal size={18} className="text-secondary" />
-                          <span className="font-mono text-xs font-black uppercase tracking-[0.3em] text-on-surface-variant">AISummary_Protocol.v4</span>
-                       </div>
-                    </div>
-                    <div className="p-12 font-mono text-base leading-[2] text-on-surface/80 flex-1 overflow-y-auto custom-scrollbar selection:bg-secondary selection:text-black">
-                       {result.executive_summary ? (
-                         <div className="flex flex-col gap-8">
-                            <span className="text-secondary opacity-40">$ run --executive-synthesis</span>
-                            <p className="whitespace-pre-wrap">{result.executive_summary}</p>
-                            <div className="mt-8 pt-8 border-t border-white/5 flex flex-col gap-2">
-                               <div className="flex items-center gap-3 text-[10px] font-black uppercase tracking-widest text-on-surface/40">
-                                  <CheckCircle2 size={12} className="text-secondary" />
-                                  Session Identity Hash Secure
-                               </div>
-                               <div className="flex items-center gap-3 text-[10px] font-black uppercase tracking-widest text-on-surface/40">
-                                  <Search size={12} className="text-secondary" />
-                                  Heuristic Comparison Finalized
-                               </div>
-                            </div>
-                         </div>
-                       ) : result.error ? (
-                         <div className="text-error/80 whitespace-pre-wrap leading-relaxed italic text-sm">
-                            FATAL ERROR ENCOUNTERED DURING AI SYNTHESIS:
-                            {result.error}
-                            <hr className="my-6 border-white/5" />
-                            PROTOCOL EXECUTION TERMINATED. RECOMMEND IMMEDIATE RE-SCAN.
-                         </div>
-                       ) : (
-                         <div className="text-on-surface-variant/20 italic animate-pulse py-12 text-center flex flex-col items-center gap-6">
-                            <Zap size={40} />
-                            AI NARRATIVE PENDING GENERATION...
-                         </div>
-                       )}
-                    </div>
-                 </div>
-
-                 <div className="p-8 rounded-[2rem] bg-secondary/5 border border-secondary/10 flex items-center justify-between">
-                    <div className="flex flex-col gap-1">
-                       <span className="text-[10px] font-black text-on-surface-variant uppercase tracking-widest">Matching Intelligence v4.0</span>
-                       <span className="text-xs font-bold text-on-surface italic">"Synchronicity across candidate and requirement patterns was achieved."</span>
-                    </div>
-                    <button className="flex items-center gap-3 text-[10px] font-black uppercase tracking-widest text-secondary hover:brightness-125 transition-all">
-                       Audit Log
-                       <ChevronRight size={14} />
-                    </button>
-                 </div>
-              </div>
-           </div>
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center gap-2 text-[13px] font-medium text-ink-secondary">
+            <Briefcase size={14} strokeWidth={1.65} className="text-ink-muted" />
+            Job description image
+          </div>
+          <div className="glass-surface rounded-2xl p-2.5">
+            <div className="rounded-xl overflow-hidden max-h-[55vh] overflow-y-auto bg-canvas/70 border border-hairline min-h-[160px] flex items-center justify-center">
+              {data.jd ? (
+                <img
+                  src={data.jd}
+                  alt="Job description submitted for evaluation"
+                  className="w-full h-auto object-contain"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <p className="text-[13px] text-ink-muted p-8">Job description image unavailable.</p>
+              )}
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-6 border-t border-hairline">
+        <div className="lg:col-span-4 flex flex-col gap-4">
+          <div className="glass-surface rounded-2xl p-7 flex flex-col items-center text-center gap-2">
+            <span className="text-[13px] text-ink-muted">Overall ATS score</span>
+            <span
+              className={`font-mono text-6xl font-medium tracking-[-0.03em] tabular-nums leading-none mt-1 ${
+                scoreValue ? scoreColor : 'text-ink-secondary'
+              }`}
+            >
+              {scoreValue || '--'}
+            </span>
+            <div className="mt-4 pt-4 border-t border-hairline w-full">
+              <span className="text-[13px] text-ink-muted">Final fit rating</span>
+              <p className="text-sm font-medium text-ink mt-1">
+                {result.final_fit || 'Pending'}
+              </p>
+            </div>
+          </div>
+
+          {result.critical_flags && result.critical_flags.length > 0 && (
+            <div className="glass-surface rounded-2xl border-(--crit-text)/25 p-5 flex flex-col gap-3">
+              <div className="flex items-center gap-2 text-[13px] font-medium text-(--crit-text)">
+                <ShieldAlert size={14} strokeWidth={1.75} />
+                Flagged gaps
+              </div>
+              <div className="flex flex-col gap-2">
+                {result.critical_flags.map((flag, idx) => (
+                  <p
+                    key={idx}
+                    className="text-[13px] text-ink-secondary leading-[1.55] bg-canvas/45 border border-(--crit-text)/15 rounded-xl p-3"
+                  >
+                    {flag}
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-8">
+          <div className="glass-surface rounded-2xl overflow-hidden h-full flex flex-col">
+            <div className="h-11 px-5 border-b border-hairline glass-elevated rounded-none border-x-0 border-t-0 shadow-none flex items-center gap-2 text-[13px] font-medium text-ink-secondary">
+              <AlignLeft size={14} strokeWidth={1.65} className="text-ink-muted" />
+              <span>Summary</span>
+            </div>
+            <div className="p-6 text-[14.5px] leading-[1.7] text-ink flex-1 overflow-y-auto">
+              {result.executive_summary ? (
+                <p className="whitespace-pre-wrap">{result.executive_summary}</p>
+              ) : result.error ? (
+                <div className="text-(--crit-text) text-[13.5px] whitespace-pre-wrap leading-relaxed">
+                  {result.error}
+                </div>
+              ) : (
+                <p className="text-ink-muted text-sm">Summary pending generation.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </motion.div>
   );
 }

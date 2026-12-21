@@ -1,7 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { FileText, Loader2, Search, ExternalLink, Calendar, Copy, Check, Flame, Sparkles, Scale, Maximize2, X, Download } from 'lucide-react';
+import {
+  FileText,
+  Search,
+  ExternalLink,
+  Calendar,
+  Copy,
+  Check,
+  Maximize2,
+  X,
+  Download,
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import GlassButton from './ui/GlassButton';
+import {
+  AnimatedRoastIcon,
+  AnimatedGraphNodesIcon,
+  AnimatedScanJdIcon,
+} from './icons/AnimatedIcons';
+import { EASE_SILKY, DURATION } from '../lib/motion';
+
+const EASE_OUT = EASE_SILKY;
 
 export default function MyResumes() {
   const [resumes, setResumes] = useState([]);
@@ -10,24 +29,22 @@ export default function MyResumes() {
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState(null);
   const [selectedResumeUrl, setSelectedResumeUrl] = useState(null);
-  
+
   const navigate = useNavigate();
 
-  // Get the base API URL from Vite environment variables
   const API_BASE_URL = import.meta.env.VITE_API_URL;
 
   useEffect(() => {
     const fetchResumes = async () => {
       try {
         const response = await fetch(`${API_BASE_URL}/resume/api/v1/myresumes`, {
-          credentials: 'include'
+          credentials: 'include',
         });
         const result = await response.json();
-        
+
         if (response.ok && result.data) {
-          // Normalize resumes data based on getMyResumeLinks controller response
           let normalized = [];
-          
+
           if (result.data.resumeHistory && Array.isArray(result.data.resumeHistory)) {
             let index = 0;
             result.data.resumeHistory.forEach((historyItem) => {
@@ -38,7 +55,7 @@ export default function MyResumes() {
                     resumeLinkUsed: linkUrl,
                     createdAt: historyItem.createdAt || new Date().toISOString(),
                     jobId: `P-${100 + index}`,
-                    type: 'Resume Blueprint'
+                    type: 'Saved Resume',
                   });
                   index++;
                 });
@@ -50,16 +67,16 @@ export default function MyResumes() {
               resumeLinkUsed: linkUrl,
               createdAt: new Date().toISOString(),
               jobId: `P-${100 + index}`,
-              type: 'Resume Blueprint'
+              type: 'Saved Resume',
             }));
           }
 
-          setResumes(normalized.filter(item => item.resumeLinkUsed));
+          setResumes(normalized.filter((item) => item.resumeLinkUsed));
         } else {
-          setError(result.message || "Failed to load resume database.");
+          setError(result.message || 'Failed to load saved resumes.');
         }
       } catch (err) {
-        setError("Network sync error. Verify system status.");
+        setError('Unable to load resumes. Please check your connection.');
       } finally {
         setIsLoading(false);
       }
@@ -79,8 +96,7 @@ export default function MyResumes() {
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
-  // Filter resumes by Job ID, Type or Date
-  const filteredResumes = resumes.filter(res => {
+  const filteredResumes = resumes.filter((res) => {
     const query = searchQuery.toLowerCase();
     return (
       res.jobId.toString().toLowerCase().includes(query) ||
@@ -90,156 +106,164 @@ export default function MyResumes() {
   });
 
   return (
-    <div className="flex flex-col gap-10 min-h-screen pb-20">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 border border-primary/20 bg-primary/10 rounded-lg">
-              <FileText className="text-primary" size={24} />
-            </div>
-            <h1 className="text-4xl font-black text-white tracking-tighter italic uppercase">My Resumes</h1>
-          </div>
-          <p className="text-lg text-on-surface-variant max-w-2xl font-medium">
-            Manage your synchronized portfolio of professional blueprints. Instantly dispatch any blueprint 
-            to active evaluation grids.
+    <div className="flex flex-col gap-7 pb-12">
+      <header className="flex flex-col md:flex-row md:items-end justify-between gap-5 border-b border-hairline pb-6">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] leading-[1.15] text-ink">
+            My Resumes
+          </h1>
+          <p className="text-sm font-normal text-ink-secondary mt-1 leading-[1.6]">
+            Browse saved resume images and send any version to Roast, Enhancer, or ATS Match.
           </p>
         </div>
 
-        {/* Search Filter */}
-        <div className="relative w-full md:w-80">
+        <div className="relative w-full md:w-72">
+          <Search
+            size={14}
+            strokeWidth={1.6}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
+          />
           <input
             type="text"
-            placeholder="Filter by Job ID, type, date..."
+            aria-label="Filter resumes"
+            placeholder="Search saved resumes..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-surface-low border border-white/10 rounded-xl pl-11 pr-4 py-3 text-sm text-on-surface focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/40 transition-all font-medium placeholder-on-surface-variant/40"
+            className="glass-input w-full h-10 rounded-[12px] pl-10 pr-3.5 text-sm placeholder:text-ink-muted"
           />
-          <Search className="absolute left-4 top-3.5 text-on-surface-variant/40" size={16} />
         </div>
       </header>
 
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-32 gap-6">
-          <Loader2 size={40} className="text-primary animate-spin" />
-          <p className="text-xs font-black uppercase tracking-[0.3em] text-on-surface-variant animate-pulse">Scanning Blueprint Archives...</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {[1, 2, 3].map((k) => (
+            <div key={k} className="h-80 rounded-2xl glass-surface animate-pulse" />
+          ))}
         </div>
       ) : error ? (
-        <div className="glass-panel p-12 rounded-2xl border border-error/20 bg-error/5 flex flex-col items-center gap-4 text-center">
-          <h3 className="text-error font-black uppercase tracking-widest italic">Vault Disconnected</h3>
-          <p className="text-sm text-on-surface-variant max-w-xs">{error}</p>
+        <div className="rounded-2xl bg-danger-soft border border-danger/25 p-10 text-center">
+          <h2 className="text-sm font-medium text-danger mb-1">Unable to load resumes</h2>
+          <p className="text-sm text-ink-secondary">{error}</p>
         </div>
       ) : resumes.length === 0 ? (
-        <div className="glass-panel p-20 rounded-3xl border border-white/5 flex flex-col items-center gap-6 text-center bg-surface-low/30">
-          <FileText size={48} className="text-on-surface-variant opacity-10" />
-          <p className="text-on-surface-variant font-bold max-w-xs">Your portfolio database is currently empty.</p>
-          <button 
-            onClick={() => navigate('/resume-builder')}
-            className="px-6 py-3 bg-primary text-on-primary font-black uppercase text-[10px] tracking-widest rounded-xl hover:brightness-110 transition-all"
-          >
-            Construct Resume
-          </button>
+        <div className="glass-surface rounded-2xl p-16 text-center flex flex-col items-center gap-4">
+          <FileText size={26} strokeWidth={1.4} className="text-ink-muted" />
+          <p className="text-sm text-ink-secondary">Your resume library is empty.</p>
+          <GlassButton variant="primary" size="sm" onClick={() => navigate('/resume-builder')}>
+            Open LaTeX Editor
+          </GlassButton>
         </div>
       ) : filteredResumes.length === 0 ? (
-        <div className="glass-panel p-16 rounded-2xl border border-white/5 flex flex-col items-center gap-4 text-center">
-          <p className="text-on-surface-variant font-bold">No blueprints match your filter criteria.</p>
-          <button onClick={() => setSearchQuery('')} className="text-xs font-black uppercase text-primary hover:underline">Clear Filter</button>
+        <div className="glass-surface rounded-2xl p-12 text-center flex flex-col items-center gap-3">
+          <p className="text-sm text-ink-secondary">No resumes match "{searchQuery}".</p>
+          <GlassButton variant="ghost" size="sm" onClick={() => setSearchQuery('')}>
+            Clear search
+          </GlassButton>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredResumes.map((res, index) => (
             <motion.div
               key={res._id}
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: index * 0.05 }}
-              className="glass-panel rounded-3xl border border-white/5 hover:border-primary/30 transition-all duration-500 group flex flex-col overflow-hidden bg-surface-lowest/40 relative"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: DURATION.ui, delay: Math.min(index * 0.04, 0.2), ease: EASE_OUT }}
+              className="glass-surface-hover rounded-2xl overflow-hidden flex flex-col group"
             >
-              <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 blur-[40px] -mr-16 -mt-16 rounded-full pointer-events-none" />
-
-              {/* Preview Image Stage */}
-              <div className="relative aspect-[3/4] w-full overflow-hidden bg-black/60 border-b border-white/5 flex items-start justify-center group-hover:bg-black/40 transition-colors">
+              <div className="relative aspect-[3/4] w-full overflow-hidden bg-canvas/60 border-b border-hairline flex items-start justify-center">
                 <img
                   src={res.resumeLinkUsed}
-                  alt="Resume Map"
-                  className="w-full h-auto object-contain max-h-full opacity-85 group-hover:opacity-100 group-hover:scale-[1.02] transition-all duration-750 origin-top"
+                  alt={`Saved resume ${index + 1}`}
+                  className="w-full h-auto object-contain max-h-full opacity-95 group-hover:opacity-100 transition-opacity duration-200"
                   referrerPolicy="no-referrer"
                   loading="lazy"
                 />
-                
-                {/* Visual Utilities Overlay */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/0 to-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-between p-4 z-10">
-                  <div className="flex justify-end gap-2">
-                    <button
+
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col justify-between p-3.5">
+                  <div className="flex justify-end">
+                    <GlassButton
+                      variant="secondary"
+                      size="icon-sm"
                       onClick={() => setSelectedResumeUrl(res.resumeLinkUsed)}
-                      className="p-2 bg-surface-high/90 hover:bg-white text-on-surface hover:text-black rounded-lg transition-colors border border-white/10"
-                      title="Zoom Pattern"
+                      aria-label="Preview resume"
                     >
-                      <Maximize2 size={14} />
-                    </button>
+                      <Maximize2 size={13} strokeWidth={1.6} />
+                    </GlassButton>
                   </div>
-                  
-                  <div className="flex flex-col gap-2">
-                    <span className="text-[9px] uppercase font-bold text-on-surface/50 tracking-wider">Quick Dispatch</span>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      <button
-                        onClick={() => navigate('/roaster', { state: { initialImage: res.resumeLinkUsed } })}
-                        className="flex items-center justify-center gap-1 py-1.5 bg-error/95 hover:bg-error text-[9px] font-black uppercase text-white rounded-lg transition-all"
-                      >
-                        <Flame size={10} />
-                        Roast
-                      </button>
-                      <button
-                        onClick={() => navigate('/enhancer', { state: { initialImage: res.resumeLinkUsed } })}
-                        className="flex items-center justify-center gap-1 py-1.5 bg-tertiary/95 hover:bg-tertiary text-[9px] font-black uppercase text-black rounded-lg transition-all"
-                      >
-                        <Sparkles size={10} />
-                        Enhance
-                      </button>
-                      <button
-                        onClick={() => navigate('/ats-match', { state: { initialImage: res.resumeLinkUsed } })}
-                        className="flex items-center justify-center gap-1 py-1.5 bg-secondary/95 hover:bg-secondary text-[9px] font-black uppercase text-black rounded-lg transition-all"
-                      >
-                        <Scale size={10} />
-                        Align
-                      </button>
-                    </div>
+
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <GlassButton
+                      variant="secondary"
+                      size="xs"
+                      icon={AnimatedRoastIcon}
+                      onClick={() => navigate('/roaster', { state: { initialImage: res.resumeLinkUsed } })}
+                      className="!px-2 !text-[11.5px]"
+                    >
+                      Roast
+                    </GlassButton>
+                    <GlassButton
+                      variant="secondary"
+                      size="xs"
+                      icon={AnimatedGraphNodesIcon}
+                      onClick={() => navigate('/enhancer', { state: { initialImage: res.resumeLinkUsed } })}
+                      className="!px-2 !text-[11.5px]"
+                    >
+                      Enhance
+                    </GlassButton>
+                    <GlassButton
+                      variant="secondary"
+                      size="xs"
+                      icon={AnimatedScanJdIcon}
+                      onClick={() => navigate('/ats-match', { state: { initialImage: res.resumeLinkUsed } })}
+                      className="!px-2 !text-[11.5px]"
+                    >
+                      Match
+                    </GlassButton>
                   </div>
                 </div>
               </div>
 
-              {/* Details & Actions Footer */}
-              <div className="p-6 flex flex-col gap-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex flex-col">
-                    <span className="text-[10px] font-black text-primary uppercase tracking-widest">{res.type}</span>
-                    <h3 className="font-bold text-white text-base tracking-tight mt-0.5">Job: {res.jobId}</h3>
+              <div className="p-4 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs text-ink-muted">{res.type}</p>
+                    <h2 className="text-sm font-medium text-ink mt-0.5">
+                      Resume {index + 1}
+                    </h2>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
+
+                  <div className="flex items-center gap-1.5">
+                    <GlassButton
+                      variant="secondary"
+                      size="icon-sm"
                       onClick={() => handleCopyLink(res.resumeLinkUsed, res._id)}
-                      className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-on-surface-variant hover:text-white transition-colors border border-white/5"
-                      title="Copy URL"
+                      aria-label="Copy resume link"
                     >
-                      {copiedId === res._id ? <Check size={14} className="text-green-400" /> : <Copy size={14} />}
-                    </button>
-                    <a
+                      {copiedId === res._id ? (
+                        <Check size={13} className="text-success" />
+                      ) : (
+                        <Copy size={13} strokeWidth={1.6} />
+                      )}
+                    </GlassButton>
+                    <GlassButton
+                      as="a"
                       href={res.resumeLinkUsed}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-on-surface-variant hover:text-white transition-colors border border-white/5 flex items-center justify-center"
-                      title="Open Original"
+                      variant="secondary"
+                      size="icon-sm"
+                      aria-label="Open resume in new tab"
                     >
-                      <ExternalLink size={14} />
-                    </a>
+                      <ExternalLink size={13} strokeWidth={1.6} />
+                    </GlassButton>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-white/5 pt-4 text-[10px] text-on-surface-variant font-medium">
-                  <div className="flex items-center gap-1.5">
-                    <Calendar size={12} className="opacity-60" />
-                    <span>{formatDate(res.createdAt)}</span>
-                  </div>
-                  <span className="font-mono text-white/30">REF_{res._id.substring(0, 6)}</span>
+                <div className="flex items-center justify-between text-xs text-ink-muted pt-3 border-t border-hairline">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Calendar size={12} strokeWidth={1.6} />
+                    {formatDate(res.createdAt)}
+                  </span>
                 </div>
               </div>
             </motion.div>
@@ -247,45 +271,51 @@ export default function MyResumes() {
         </div>
       )}
 
-      {/* Full-Screen Image Modal Preview */}
       <AnimatePresence>
         {selectedResumeUrl && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-10"
+            transition={{ duration: DURATION.ui, ease: EASE_OUT }}
+            className="fixed inset-0 bg-black/75 backdrop-blur-md flex items-center justify-center z-[100] p-4 sm:p-8"
             onClick={() => setSelectedResumeUrl(null)}
           >
-            <button
+            <GlassButton
+              variant="secondary"
+              size="icon"
               onClick={() => setSelectedResumeUrl(null)}
-              className="absolute top-6 right-6 p-3 rounded-full bg-white/10 hover:bg-white/20 text-white transition-all border border-white/10 z-[110]"
+              aria-label="Close preview"
+              className="absolute top-5 right-5"
             >
-              <X size={20} />
-            </button>
+              <X size={18} strokeWidth={1.75} />
+            </GlassButton>
             <motion.div
-              initial={{ scale: 0.95 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0.95 }}
+              initial={{ scale: 0.96, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.96, opacity: 0 }}
+              transition={{ duration: DURATION.surface, ease: EASE_OUT }}
               onClick={(e) => e.stopPropagation()}
-              className="relative max-w-full max-h-[85vh] overflow-y-auto custom-scrollbar border border-white/10 rounded-2xl bg-[#0b0f10]/80 p-2 shadow-2xl"
+              className="relative max-w-4xl max-h-[85vh] overflow-y-auto rounded-2xl glass-elevated p-2"
             >
               <img
                 src={selectedResumeUrl}
-                alt="Full Resume Pattern"
-                className="max-w-full h-auto object-contain rounded-lg shadow-inner"
+                alt="Full resume preview"
+                className="max-w-full h-auto object-contain rounded-xl"
                 referrerPolicy="no-referrer"
               />
-              <div className="absolute bottom-4 right-4 flex items-center gap-3">
-                 <a 
-                   href={selectedResumeUrl}
-                   target="_blank"
-                   rel="noopener noreferrer"
-                   className="bg-primary hover:brightness-110 text-on-primary px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 shadow-xl transition-all"
-                 >
-                   <Download size={12} />
-                   Download Image
-                 </a>
+              <div className="sticky bottom-3 flex justify-end pr-2 pt-2">
+                <GlassButton
+                  as="a"
+                  href={selectedResumeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  variant="primary"
+                  size="sm"
+                >
+                  <Download size={13} strokeWidth={1.8} />
+                  <span>Download</span>
+                </GlassButton>
               </div>
             </motion.div>
           </motion.div>

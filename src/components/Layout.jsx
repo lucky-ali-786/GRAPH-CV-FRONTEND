@@ -1,160 +1,248 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { User, Flame, Sparkles, Scale, LogOut, ChevronDown, LogIn, UserPlus, FileText } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import GraphCvLogo from './brand/GraphCvLogo';
+import { PaperThemeToggle } from './theme/PaperThemeTransition';
+import GlassButton from './ui/GlassButton';
+import { EASE_SILKY, DURATION } from '../lib/motion';
+import {
+  AnimatedScanJdIcon,
+  AnimatedGraphNodesIcon,
+  AnimatedRoastIcon,
+  AnimatedLatexIcon,
+  AnimatedResumeIcon,
+  AnimatedHistoryIcon,
+  AnimatedUserIcon,
+  AnimatedLogoutIcon,
+  AnimatedChevronDownIcon,
+  AnimatedMenuIcon,
+  AnimatedMailIcon,
+} from './icons/AnimatedIcons';
+
+const EASE_OUT = EASE_SILKY;
+
+function NavLinkItem({ to, label, icon: Icon, active }) {
+  const [hovered, setHovered] = useState(false);
+
+  return (
+    <Link
+      to={to}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className={`relative py-4 inline-flex items-center gap-1.5 text-[13.5px] font-medium whitespace-nowrap shrink-0 transition-colors duration-200 ${
+        active ? 'text-ink' : 'text-ink-secondary hover:text-ink'
+      }`}
+    >
+      <Icon
+        size={14}
+        hovered={hovered}
+        className={active ? 'text-brand' : 'text-ink-muted'}
+      />
+      <span>{label}</span>
+      {active && (
+        <motion.span
+          layoutId="activeNavUnderline"
+          transition={{ duration: DURATION.surface, ease: EASE_OUT }}
+          className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-brand"
+        />
+      )}
+    </Link>
+  );
+}
+
+function MenuActionLink({ to, label, icon: Icon, onClick }) {
+  const [hovered, setHovered] = useState(false);
+
+  return (
+    <Link
+      to={to}
+      onClick={onClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className="flex items-center gap-2.5 mx-1.5 px-3 py-2 rounded-[10px] text-[13.5px] font-normal text-ink-secondary hover:text-ink hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors duration-200"
+    >
+      <Icon size={14} hovered={hovered} className="text-ink-muted shrink-0" />
+      <span>{label}</span>
+    </Link>
+  );
+}
 
 export default function Layout({ children }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const [logoutHovered, setLogoutHovered] = useState(false);
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
   const historyOptions = [
-    { id: 'my-resumes', path: '/my-resumes', label: 'My Resumes', icon: FileText, color: 'text-primary' },
-    { id: 'roaster-history', path: '/roaster-history', label: 'Roast History', icon: Flame, color: 'text-error' },
-    { id: 'enhancer-history', path: '/enhancer-history', label: 'Enhancement History', icon: Sparkles, color: 'text-tertiary' },
-    { id: 'ats-match-history', path: '/ats-match-history', label: 'Alignment History', icon: Scale, color: 'text-secondary' },
+    { id: 'my-resumes', path: '/my-resumes', label: 'My Resumes', icon: AnimatedResumeIcon },
+    { id: 'roaster-history', path: '/roaster-history', label: 'Roast History', icon: AnimatedHistoryIcon },
+    { id: 'enhancer-history', path: '/enhancer-history', label: 'Enhancement History', icon: AnimatedHistoryIcon },
+    { id: 'ats-match-history', path: '/ats-match-history', label: 'Alignment History', icon: AnimatedHistoryIcon },
   ];
 
   const handleLogout = () => {
     logout();
     navigate('/');
     setIsMenuOpen(false);
+    setIsMobileNavOpen(false);
   };
 
   const navItems = [
-    { path: '/roaster', label: 'Resume Roast' },
-    { path: '/enhancer', label: 'Enhancer' },
-    { path: '/ats-match', label: 'ATS Alignment' },
-    { path: '/resume-builder', label: 'Resume Builder' },
+    { path: '/ats-match', label: 'ATS Match', icon: AnimatedScanJdIcon },
+    { path: '/enhancer', label: 'Enhancer', icon: AnimatedGraphNodesIcon },
+    { path: '/roaster', label: 'Roaster', icon: AnimatedRoastIcon },
+    { path: '/resume-builder', label: 'LaTeX Editor', icon: AnimatedLatexIcon },
+    { path: '/contact', label: 'Contact', icon: AnimatedMailIcon },
   ];
 
+  const isRouteActive = (path) => location.pathname === path;
+
   return (
-    <div className="min-h-screen flex flex-col relative overflow-x-hidden bg-surface text-on-surface antialiased">
-      {/* Background Orbs */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] rounded-full opacity-10 blur-[120px] bg-primary" />
-        <div className="absolute bottom-[-20%] right-[-10%] w-[60%] h-[60%] rounded-full opacity-10 blur-[150px] bg-primary" />
-      </div>
+    <div className="relative min-h-screen flex flex-col text-ink overflow-x-clip">
+      <div aria-hidden="true" className="ambient-backdrop" />
 
-      {/* Header */}
-      <header className="sticky top-0 z-50 bg-surface/70 border-b border-white/10 shadow-lg backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-12">
-            <Link 
-              to="/"
-              className="text-xl font-bold tracking-tighter text-on-surface uppercase hover:opacity-80 transition-opacity"
-            >
-              GraphCV
-            </Link>
-            <nav className="hidden lg:flex items-center gap-6">
-              {navItems.map((item) => (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={`relative px-2 py-1 text-sm font-medium transition-colors ${
-                    location.pathname === item.path ? 'text-primary' : 'text-on-surface-variant hover:text-on-surface'
-                  }`}
-                >
-                  {item.label}
-                  {location.pathname === item.path && (
-                    <motion.div
-                      layoutId="activeTab"
-                      className="absolute -bottom-[21px] left-0 right-0 h-0.5 bg-primary"
-                    />
-                  )}
-                </Link>
-              ))}
-            </nav>
-          </div>
+      <header className="sticky top-0 z-50 border-b border-hairline glass-elevated">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-4 sm:gap-6">
+          <Link
+            to="/"
+            className="inline-flex items-center whitespace-nowrap shrink-0 focus-visible:rounded-lg"
+          >
+            <GraphCvLogo size={26} />
+          </Link>
 
-          <div className="flex items-center gap-3">
-            {user && (
-              <div className="flex items-center gap-2">
-                {user.isPro ? (
-                  <span className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-black uppercase bg-tertiary/15 border border-tertiary/30 text-tertiary rounded-full shadow-[0_0_15px_rgba(192,193,255,0.15)]">
-                    <Sparkles size={11} className="animate-pulse text-tertiary" />
-                    PRO
-                  </span>
-                ) : (
-                  <Link 
-                    to="/upgrade"
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-black uppercase bg-white/5 border border-white/10 text-on-surface-variant hover:text-white hover:border-primary/40 rounded-full transition-all"
-                  >
-                    <span>⚡ {user.credits ?? 0} Credits</span>
-                    <span className="text-[9px] text-primary lowercase font-medium border-l border-white/10 pl-1.5">upgrade</span>
-                  </Link>
-                )}
-              </div>
+          <nav aria-label="Primary" className="hidden lg:flex items-center gap-6">
+            {location.pathname === '/' && (
+              <a
+                href="#how-it-works"
+                className="relative py-4 text-[13.5px] font-medium text-ink-secondary hover:text-ink whitespace-nowrap shrink-0 transition-colors duration-150"
+              >
+                How it works
+              </a>
+            )}
+            {navItems.map((item) => (
+              <NavLinkItem
+                key={item.path}
+                to={item.path}
+                label={item.label}
+                icon={item.icon}
+                active={isRouteActive(item.path)}
+              />
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <PaperThemeToggle />
+
+            {user && !user.isPro && (
+              <GlassButton
+                as={Link}
+                to="/upgrade"
+                variant="secondary"
+                size="xs"
+                className="hidden sm:inline-flex"
+              >
+                <span className="tabular-nums text-ink-secondary">{user.credits ?? 0} credits</span>
+                <span className="text-ink-muted" aria-hidden="true">·</span>
+                <span className="text-ink">Upgrade</span>
+              </GlassButton>
+            )}
+
+            {user && user.isPro && (
+              <span className="hidden sm:inline-flex items-center h-8 px-3 rounded-[11px] border border-hairline glass-surface text-xs font-medium text-ink whitespace-nowrap">
+                Pro
+              </span>
             )}
 
             {user ? (
               <div className="relative">
-                <button 
-                  onClick={() => setIsMenuOpen(!isMenuOpen)}
-                  className="flex items-center gap-2 p-1 pl-3 pr-1 rounded-full border border-white/10 hover:border-white/20 transition-all bg-surface-high hover:bg-surface-highest"
+                <GlassButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setIsMenuOpen((prev) => !prev)}
+                  aria-expanded={isMenuOpen}
+                  aria-label="Open account menu"
+                  className="!pl-2 !pr-2.5 !h-9"
+                  icon={({ hovered }) => (
+                    <span className="w-5 h-5 rounded-md glass-input flex items-center justify-center shrink-0">
+                      <AnimatedUserIcon size={12} hovered={hovered} className="text-ink-secondary" />
+                    </span>
+                  )}
+                  iconRight={({ hovered }) => (
+                    <AnimatedChevronDownIcon
+                      size={13}
+                      open={isMenuOpen}
+                      hovered={hovered}
+                      className="text-ink-muted"
+                    />
+                  )}
                 >
-                  <div className="text-xs font-bold text-on-surface hidden sm:block">{user.name}</div>
-                  <div className="w-8 h-8 rounded-full overflow-hidden bg-gradient-to-tr from-primary to-slate-800 flex items-center justify-center">
-                    <User size={16} className="text-white" />
-                  </div>
-                  <ChevronDown size={14} className={`text-on-surface-variant transition-transform duration-200 ${isMenuOpen ? 'rotate-180' : ''}`} />
-                </button>
+                  <span className="hidden sm:inline max-w-[120px] truncate text-[13px]">
+                    {user.name}
+                  </span>
+                </GlassButton>
 
                 <AnimatePresence>
                   {isMenuOpen && (
                     <>
-                      <div className="fixed inset-0 z-10" onClick={() => setIsMenuOpen(false)} />
+                      <div
+                        className="fixed inset-0 z-10"
+                        onClick={() => setIsMenuOpen(false)}
+                        aria-hidden="true"
+                      />
                       <motion.div
-                        initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                        className="absolute right-0 mt-2 w-64 glass-panel bg-surface-high/95 backdrop-blur-3xl rounded-xl shadow-2xl py-2 z-20 border border-white/10"
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 4 }}
+                        transition={{ duration: DURATION.ui, ease: EASE_OUT }}
+                        className="absolute right-0 mt-2 w-60 rounded-2xl glass-elevated py-2 z-20"
                       >
-                        <div className="px-4 py-3 border-b border-white/5 mb-2 flex flex-col gap-1.5">
-                          <p className="text-[10px] font-black text-primary tracking-widest uppercase">Member Portal</p>
-                          <div className="flex items-center justify-between mt-1">
-                            <span className="text-xs text-on-surface-variant font-medium">Credits Left</span>
-                            {user.isPro ? (
-                              <span className="text-xs font-black uppercase text-tertiary tracking-wider flex items-center gap-1">
-                                <Sparkles size={12} className="text-tertiary animate-pulse" /> Unlimited
-                              </span>
-                            ) : (
-                              <span className="text-xs font-black text-white">{user.credits ?? 0}</span>
-                            )}
+                        <div className="px-4 py-2.5 border-b border-hairline mb-1.5 flex flex-col gap-1.5">
+                          <span className="text-[13.5px] font-medium text-ink truncate">{user.name}</span>
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-ink-muted">Credits</span>
+                            <span className="tabular-nums font-medium text-ink">
+                              {user.isPro ? 'Unlimited' : user.credits ?? 0}
+                            </span>
                           </div>
                           {!user.isPro && (
-                            <Link 
-                              to="/upgrade" 
+                            <GlassButton
+                              as={Link}
+                              to="/upgrade"
+                              variant="primary"
+                              size="xs"
+                              fullWidth
                               onClick={() => setIsMenuOpen(false)}
-                              className="mt-2 text-center text-[10px] font-black uppercase tracking-wider py-2 px-3 rounded-lg bg-primary text-on-primary hover:brightness-110 transition-all"
+                              className="mt-1"
                             >
-                              Upgrade to PRO
-                            </Link>
+                              Upgrade to Pro
+                            </GlassButton>
                           )}
                         </div>
-                        
+
                         {historyOptions.map((opt) => (
-                          <Link
+                          <MenuActionLink
                             key={opt.id}
                             to={opt.path}
+                            label={opt.label}
+                            icon={opt.icon}
                             onClick={() => setIsMenuOpen(false)}
-                            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-on-surface-variant hover:text-white hover:bg-white/5 transition-colors group"
-                          >
-                            <opt.icon size={16} className={`${opt.color} opacity-70 group-hover:opacity-100`} />
-                            <span>{opt.label}</span>
-                          </Link>
+                          />
                         ))}
 
-                        <div className="h-px bg-white/5 my-2" />
-                        
-                        <button 
+                        <div className="h-px bg-hairline my-1.5" />
+
+                        <button
+                          type="button"
                           onClick={handleLogout}
-                          className="w-full flex items-center gap-3 px-4 py-3 text-sm text-red-400 hover:bg-red-500/10 transition-colors"
+                          onMouseEnter={() => setLogoutHovered(true)}
+                          onMouseLeave={() => setLogoutHovered(false)}
+                          className="w-[calc(100%-12px)] mx-1.5 flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-[13.5px] font-medium text-danger hover:bg-danger-soft transition-colors duration-150 cursor-pointer"
                         >
-                          <LogOut size={16} />
-                          <span>Sign Out</span>
+                          <AnimatedLogoutIcon size={14} hovered={logoutHovered} className="shrink-0" />
+                          <span>Sign out</span>
                         </button>
                       </motion.div>
                     </>
@@ -162,44 +250,124 @@ export default function Layout({ children }) {
                 </AnimatePresence>
               </div>
             ) : (
-              <div className="flex items-center gap-2">
-                <Link 
-                  to="/login"
-                  className="flex items-center gap-2 px-4 py-2 text-sm font-bold text-on-surface-variant hover:text-on-surface transition-colors"
-                >
-                  <LogIn size={16} />
-                  Login
-                </Link>
-                <Link 
-                  to="/signup"
-                  className="flex items-center gap-2 px-6 py-2 text-sm font-bold bg-primary text-on-primary rounded-full hover:brightness-110 transition-all shadow-lg"
-                >
-                  <UserPlus size={16} />
-                  Sign Up
-                </Link>
+              <div className="hidden sm:flex items-center gap-2">
+                <GlassButton as={Link} to="/login" variant="ghost" size="sm">
+                  Log in
+                </GlassButton>
+                <GlassButton as={Link} to="/signup" variant="primary" size="sm">
+                  Sign up
+                </GlassButton>
               </div>
             )}
+
+            <GlassButton
+              variant="secondary"
+              size="icon-sm"
+              onClick={() => setIsMobileNavOpen((prev) => !prev)}
+              aria-expanded={isMobileNavOpen}
+              aria-label={isMobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="lg:hidden"
+              icon={({ hovered }) => (
+                <AnimatedMenuIcon size={16} isOpen={isMobileNavOpen} hovered={hovered} />
+              )}
+            />
           </div>
         </div>
+
+        <AnimatePresence>
+          {isMobileNavOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: DURATION.ui, ease: EASE_OUT }}
+              className="lg:hidden border-t border-hairline px-4 py-3 flex flex-col gap-1"
+            >
+              {location.pathname === '/' && (
+                <a
+                  href="#how-it-works"
+                  onClick={() => setIsMobileNavOpen(false)}
+                  className="px-3 py-2.5 rounded-xl text-sm font-medium text-ink-secondary hover:text-ink hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors duration-150"
+                >
+                  How it works
+                </a>
+              )}
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = isRouteActive(item.path);
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    onClick={() => setIsMobileNavOpen(false)}
+                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors duration-150 ${
+                      active
+                        ? 'glass-input text-ink'
+                        : 'text-ink-secondary hover:text-ink hover:bg-black/[0.05] dark:hover:bg-white/[0.07]'
+                    }`}
+                  >
+                    <Icon size={15} className={active ? 'text-brand' : 'text-ink-muted'} />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+              {!user && (
+                <div className="grid grid-cols-2 gap-2 pt-3 mt-2 border-t border-hairline">
+                  <GlassButton
+                    as={Link}
+                    to="/login"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setIsMobileNavOpen(false)}
+                  >
+                    Log in
+                  </GlassButton>
+                  <GlassButton
+                    as={Link}
+                    to="/signup"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => setIsMobileNavOpen(false)}
+                  >
+                    Sign up
+                  </GlassButton>
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
-      <main className="flex-1 relative z-10 w-full max-w-7xl mx-auto px-6 py-8 md:py-12">
+      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 md:py-10">
         {children}
       </main>
 
-      <footer className="py-12 border-t border-white/5 bg-surface-lowest relative z-10">
-        <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-8">
-          <div className="flex flex-col gap-2">
-            <span className="text-xl font-black tracking-tighter text-on-surface uppercase">GraphCV</span>
-            <p className="text-xs text-on-surface-variant/70 font-mono tracking-tight text-center md:text-left">
-              Advanced Career Optimization Protocols.
-            </p>
+      <footer className="relative z-10 border-t border-hairline glass-elevated mt-auto">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div className="inline-flex items-center gap-2.5 text-xs text-ink-muted">
+            <GraphCvLogo size={22} wordmarkClassName="text-xs" />
           </div>
-          <div className="flex gap-8 text-[10px] text-on-surface-variant/60 uppercase tracking-[0.2em] font-black">
-            <Link to="/" className="hover:text-primary transition-colors">Home</Link>
-            <a href="#" className="hover:text-primary transition-colors">Status</a>
-            <a href="#" className="hover:text-primary transition-colors">Privacy</a>
-          </div>
+
+          <nav aria-label="Footer" className="flex flex-wrap items-center gap-5 text-[13px] font-medium text-ink-secondary">
+            <Link to="/" className="hover:text-ink transition-colors duration-150">
+              Overview
+            </Link>
+            <Link to="/ats-match" className="hover:text-ink transition-colors duration-150">
+              ATS Match
+            </Link>
+            <Link to="/enhancer" className="hover:text-ink transition-colors duration-150">
+              Enhancer
+            </Link>
+            <Link to="/roaster" className="hover:text-ink transition-colors duration-150">
+              Roaster
+            </Link>
+            <Link to="/resume-builder" className="hover:text-ink transition-colors duration-150">
+              LaTeX Editor
+            </Link>
+            <Link to="/contact" className="hover:text-ink transition-colors duration-150">
+              Contact
+            </Link>
+          </nav>
         </div>
       </footer>
     </div>
