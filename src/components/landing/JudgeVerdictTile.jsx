@@ -1,158 +1,111 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { ArrowRight } from 'lucide-react';
-import { JUDGE_TABS, JUDGE_VERDICT_DATA } from '../../data/landingShowcase';
-import { EASE_SILKY, DURATION } from '../../lib/motion';
+import React from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { Lightbulb } from 'lucide-react';
+import BentoCardShell from './BentoCardShell';
+import { EASE_SILKY } from '../../lib/motion';
 
-export default function JudgeVerdictTile() {
-  const [activeTab, setActiveTab] = useState('overview');
+const METRIC_ROWS = [
+  { label: 'ATS Readability', target: 92, base: 58, tone: 'brand' },
+  { label: 'Project Depth', target: 86, base: 52, tone: 'brand' },
+  { label: 'Quantified Impact', target: 68, base: 44, tone: 'warning', flagged: true },
+  { label: 'Conciseness', target: 89, base: 56, tone: 'brand' },
+];
+
+const BAR_SPRING = { type: 'spring', stiffness: 250, damping: 24 };
+
+function ScorecardStage({ active }) {
+  const reduceMotion = useReducedMotion();
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.25 }}
-      transition={{ duration: DURATION.reveal, delay: 0.1, ease: EASE_SILKY }}
-      className="md:col-span-7 glass-surface-hover rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6 overflow-hidden"
-    >
-      <div className="rounded-xl glass-input overflow-hidden">
-        <div className="px-4 py-3 border-b border-hairline glass-elevated flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-xl font-medium tabular-nums text-ink leading-none">
-              {JUDGE_VERDICT_DATA.score}
-            </span>
-            <div className="flex flex-col">
-              <span className="text-[12px] font-medium text-success leading-tight">
-                {JUDGE_VERDICT_DATA.fitLabel}
+    <div className="h-full w-full p-4 flex flex-col justify-between gap-2">
+      <div className="flex flex-col gap-1.5 flex-1 justify-center">
+        {METRIC_ROWS.map((row, idx) => {
+          const fillScale = active ? row.target / 100 : row.base / 100;
+          const delay = active && !reduceMotion ? idx * 0.06 : 0;
+          const isWarning = row.tone === 'warning';
+
+          return (
+            <div
+              key={row.label}
+              className={`h-[30px] rounded-lg border px-2.5 grid grid-cols-[124px_1fr_36px] sm:grid-cols-[142px_1fr_40px] items-center gap-3 transition-[border-color,background-color] duration-200 ${
+                active && row.flagged
+                  ? 'bg-warning-soft border-warning/40'
+                  : 'border-transparent bg-transparent'
+              }`}
+            >
+              <span
+                className={`font-mono text-[10.5px] font-medium truncate transition-colors duration-200 ${
+                  active && row.flagged ? 'text-warning' : 'text-ink-secondary'
+                }`}
+              >
+                {row.label}
               </span>
-              <span className="text-[11px] text-ink-muted">Alignment score</span>
-            </div>
-          </div>
 
-          <div
-            role="tablist"
-            aria-label="Verdict preview sections"
-            className="inline-flex items-center p-0.5 rounded-[11px] glass-input"
-          >
-            {JUDGE_TABS.map((tab) => {
-              const selected = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`relative px-3 py-1 text-[12px] font-medium rounded-[9px] transition-colors duration-150 whitespace-nowrap cursor-pointer ${
-                    selected ? 'text-ink' : 'text-ink-secondary hover:text-ink'
+              <div className="h-1.5 w-full rounded-full bg-hairline overflow-hidden">
+                <motion.div
+                  initial={false}
+                  animate={{ scaleX: fillScale }}
+                  transition={reduceMotion ? { duration: 0 } : { ...BAR_SPRING, delay }}
+                  className={`h-full w-full origin-left rounded-full transition-colors duration-200 ${
+                    active
+                      ? isWarning
+                        ? 'bg-warning'
+                        : 'bg-brand'
+                      : 'bg-ink-muted/45'
                   }`}
-                >
-                  {selected && (
-                    <motion.span
-                      layoutId="judgeVerdictTab"
-                      transition={{ duration: DURATION.ui, ease: EASE_SILKY }}
-                      className="absolute inset-0 rounded-[9px] glass-elevated"
-                    />
-                  )}
-                  <span className="relative z-10">{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+                />
+              </div>
 
-        <div className="p-4 sm:p-5 min-h-[150px] flex flex-col justify-center">
-          <AnimatePresence mode="wait">
-            {activeTab === 'overview' && (
-              <motion.div
-                key="overview"
-                initial={{ opacity: 0, y: 5 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: DURATION.micro, ease: EASE_SILKY }}
-                className="flex flex-col gap-4"
+              <span
+                className={`font-mono text-[11px] font-medium tabular-nums text-right transition-colors duration-200 ${
+                  active && row.flagged
+                    ? 'text-warning'
+                    : active
+                    ? 'text-ink'
+                    : 'text-ink-muted'
+                }`}
               >
-                <p className="text-[13.5px] font-normal text-ink-secondary leading-[1.6]">
-                  {JUDGE_VERDICT_DATA.summary}
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  {JUDGE_VERDICT_DATA.matchedSkills.map((skill) => (
-                    <span
-                      key={skill}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-success-soft border border-success/25 text-[11.5px] font-medium text-ink"
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true" />
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-              </motion.div>
-            )}
-
-            {activeTab === 'missing' && (
-              <motion.div
-                key="missing"
-                initial={{ opacity: 0, y: 5 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: DURATION.micro, ease: EASE_SILKY }}
-                className="flex flex-col gap-3"
-              >
-                <p className="text-[13px] text-ink-secondary">
-                  Skills highlighted in the job description that are missing from your resume:
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {JUDGE_VERDICT_DATA.missingSkills.map((skill) => (
-                    <span
-                      key={skill}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-warning-soft border border-warning/30 text-xs font-medium text-warning"
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-warning" aria-hidden="true" />
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-              </motion.div>
-            )}
-
-            {activeTab === 'rewrites' && (
-              <motion.div
-                key="rewrites"
-                initial={{ opacity: 0, y: 5 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: DURATION.micro, ease: EASE_SILKY }}
-                className="flex flex-col gap-2.5"
-              >
-                {JUDGE_VERDICT_DATA.rewrites.map((item) => (
-                  <div
-                    key={item.section}
-                    className="rounded-xl bg-canvas/55 border border-hairline p-3 flex flex-col gap-1"
-                  >
-                    <span className="text-[11px] font-medium text-ink-muted">{item.section}</span>
-                    <p className="text-[12px] text-ink-secondary">
-                      <span className="line-through opacity-75">{item.before}</span>
-                    </p>
-                    <p className="text-[12.5px] text-ink flex items-start gap-1.5">
-                      <ArrowRight size={13} className="text-success shrink-0 mt-0.5" />
-                      <span>{item.after}</span>
-                    </p>
-                  </div>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+                {row.target}%
+              </span>
+            </div>
+          );
+        })}
       </div>
 
-      <div className="flex flex-col gap-1">
-        <h3 className="text-[15.5px] font-medium tracking-[-0.015em] text-ink">
-          Role-Focused Final Verdict
-        </h3>
-        <p className="text-[13.5px] font-normal text-ink-secondary leading-[1.6]">
-          See your match score, missing skills, and ready-to-use bullet rewrites in one place.
-        </p>
+      <div className="h-[34px] shrink-0 flex items-center">
+        <motion.div
+          initial={false}
+          animate={{
+            opacity: active ? 1 : 0,
+            y: active ? 0 : 4,
+          }}
+          transition={{
+            duration: reduceMotion ? 0 : 0.24,
+            delay: active && !reduceMotion ? 0.14 : 0,
+            ease: EASE_SILKY,
+          }}
+          aria-hidden={!active}
+          className="w-full h-full rounded-lg bg-warning-soft border border-warning/30 px-3 flex items-center gap-2 overflow-hidden"
+        >
+          <Lightbulb size={12} strokeWidth={2} className="text-warning shrink-0" aria-hidden="true" />
+          <span className="font-mono text-[10px] sm:text-[10.5px] font-medium text-ink truncate">
+            Tip: Add latency, user count, or scale to 2 project bullets
+          </span>
+        </motion.div>
       </div>
-    </motion.div>
+    </div>
+  );
+}
+
+export default function JudgeVerdictTile() {
+  return (
+    <BentoCardShell
+      className="lg:col-span-7"
+      delay={0.1}
+      title="Actionable Score Breakdown"
+      description="See exactly why your resume loses callbacks across readability, impact, clarity, and project depth."
+      ariaLabel="Actionable Score Breakdown preview. Hover or tap to highlight dimension scores and top fix."
+      stage={(active) => <ScorecardStage active={active} />}
+    />
   );
 }

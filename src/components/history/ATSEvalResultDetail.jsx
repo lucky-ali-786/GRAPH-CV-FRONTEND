@@ -124,7 +124,9 @@ export default function ATSEvalResultDetail() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-6 border-t border-hairline">
         <div className="lg:col-span-4 flex flex-col gap-4">
           <div className="glass-surface rounded-2xl p-7 flex flex-col items-center text-center gap-2">
-            <span className="text-[13px] text-ink-muted">Overall ATS score</span>
+            <span className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
+              Overall ATS score
+            </span>
             <span
               className={`font-mono text-6xl font-medium tracking-[-0.03em] tabular-nums leading-none mt-1 ${
                 scoreValue ? scoreColor : 'text-ink-secondary'
@@ -133,7 +135,9 @@ export default function ATSEvalResultDetail() {
               {scoreValue || '--'}
             </span>
             <div className="mt-4 pt-4 border-t border-hairline w-full">
-              <span className="text-[13px] text-ink-muted">Final fit rating</span>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
+                Final fit rating
+              </span>
               <p className="text-sm font-medium text-ink mt-1">
                 {result.final_fit || 'Pending'}
               </p>

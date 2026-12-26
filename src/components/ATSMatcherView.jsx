@@ -343,14 +343,15 @@ export default function ATSMatcherView() {
           </GlassButton>
         </div>
       ) : (
-        <PixelGenerateButton
-          mode="ats"
-          label="Evaluate ATS"
-          loadingLabel="Evaluating ATS..."
-          isLoading={isUploading}
-          onClick={handleInitializeMatch}
-          fullWidth
-        />
+        <div className="flex justify-end">
+          <PixelGenerateButton
+            mode="ats"
+            label="Evaluate ATS"
+            loadingLabel="Evaluating ATS..."
+            isLoading={isUploading}
+            onClick={handleInitializeMatch}
+          />
+        </div>
       )}
     </div>
   );

@@ -134,7 +134,9 @@ export default function ATSMatchHistory() {
                     >
                       {item.status === 'FAILED' ? '--' : score || '--'}
                     </span>
-                    <span className="text-[11px] text-ink-muted mt-1">score</span>
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted mt-1">
+                      score
+                    </span>
                   </div>
 
                   <div className="flex flex-col gap-1">

@@ -237,7 +237,7 @@ export default function ResumeBuilder() {
                   wordWrap: 'on',
                   minimap: { enabled: false },
                   fontSize: 13,
-                  fontFamily: 'Geist Mono, ui-monospace, monospace',
+                  fontFamily: "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
                   padding: { top: 16, bottom: 16 },
                   lineNumbers: 'on',
                   roundedSelection: true,

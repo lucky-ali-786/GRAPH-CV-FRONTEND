@@ -135,10 +135,12 @@ export default function Upgrade() {
                 <div>
                   <h2 className="text-base font-medium text-ink">Pro Plan</h2>
                   <div className="flex items-baseline gap-1.5 mt-3">
-                    <span className="text-4xl font-semibold tracking-[-0.03em] tabular-nums text-ink">
+                    <span className="font-mono text-4xl font-semibold tracking-[-0.03em] tabular-nums text-ink">
                       $25
                     </span>
-                    <span className="text-xs font-medium text-ink-muted">USD</span>
+                    <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+                      USD
+                    </span>
                   </div>
                   <p className="text-[13px] font-normal text-ink-secondary mt-2 leading-[1.6]">
                     No recurring subscription. Unlocks unlimited runs on your current account.

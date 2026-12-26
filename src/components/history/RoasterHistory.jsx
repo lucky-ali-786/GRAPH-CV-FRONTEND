@@ -140,7 +140,7 @@ export default function RoasterHistory() {
                         <span className="text-[14px] text-ink font-medium">
                           {formatDate(item.createdAt)}
                         </span>
-                        <span className="text-[13px] tabular-nums text-ink-muted ml-2.5">
+                        <span className="font-mono text-[13px] tabular-nums text-ink-muted ml-2.5">
                           {formatTime(item.createdAt)}
                         </span>
                       </td>

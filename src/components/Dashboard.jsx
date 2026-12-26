@@ -175,7 +175,7 @@ export default function Dashboard() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <DualImageTile />
           <ThreeNodeJudgeTile />
           <LatexEditorTile />

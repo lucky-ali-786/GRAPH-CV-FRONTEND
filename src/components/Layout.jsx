@@ -144,7 +144,7 @@ export default function Layout({ children }) {
                 size="xs"
                 className="hidden sm:inline-flex"
               >
-                <span className="tabular-nums text-ink-secondary">{user.credits ?? 0} credits</span>
+                <span className="font-mono tabular-nums text-ink-secondary">{user.credits ?? 0} credits</span>
                 <span className="text-ink-muted" aria-hidden="true">·</span>
                 <span className="text-ink">Upgrade</span>
               </GlassButton>
@@ -203,7 +203,7 @@ export default function Layout({ children }) {
                           <span className="text-[13.5px] font-medium text-ink truncate">{user.name}</span>
                           <div className="flex items-center justify-between text-xs">
                             <span className="text-ink-muted">Credits</span>
-                            <span className="tabular-nums font-medium text-ink">
+                            <span className="font-mono tabular-nums font-medium text-ink">
                               {user.isPro ? 'Unlimited' : user.credits ?? 0}
                             </span>
                           </div>
