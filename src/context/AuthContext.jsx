@@ -91,8 +91,18 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('saas_suite_user');
   };
 
+  const updateCredits = (remainingCredits) => {
+    if (remainingCredits == null) return;
+    setUser((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, credits: Number(remainingCredits) };
+      localStorage.setItem('saas_suite_user', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, loading, getCurrentUser }}>
+    <AuthContext.Provider value={{ user, login, register, logout, loading, getCurrentUser, updateCredits }}>
       {children}
     </AuthContext.Provider>
   );

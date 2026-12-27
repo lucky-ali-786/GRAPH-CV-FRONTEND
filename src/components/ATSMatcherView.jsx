@@ -1,336 +1,314 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import {
-  History,
-  Image as ImageIcon,
-  Clock,
-  Loader2,
-  AlertCircle,
-  RefreshCw,
-  ArrowRight,
-  Check,
-} from 'lucide-react';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { History, Upload, FileText, AlertCircle, RefreshCw } from 'lucide-react';
+import { triggerEvaluation } from '../services/graphcvApi';
+import { useJobStream } from '../hooks/useJobStream';
 import { useAuth } from '../context/AuthContext';
+import ResumeSourcePicker from './shared/ResumeSourcePicker';
+import LiveAgentPipeline from './shared/LiveAgentPipeline';
+import JobErrorRefundNotice from './shared/JobErrorRefundNotice';
+import EvaluationReportView from './shared/EvaluationReportView';
 import PixelGenerateButton from './ui/PixelGenerateButton';
 import GlassButton from './ui/GlassButton';
 import HoldToDeleteButton from './ui/HoldToDeleteButton';
-import { AnimatedScanJdIcon } from './icons/AnimatedIcons';
-import { EASE_SILKY } from '../lib/motion';
 
-const REVIEW_STEPS = [
-  { id: 'n1', name: 'Content Review' },
-  { id: 'n2', name: 'Impact Polish' },
-  { id: 'n3', name: 'JD Alignment' },
+const EVAL_STEPS = [
+  'Blueprint Extractor',
+  'Deterministic Metrics',
+  'Layout Risk Auditor',
+  'Evidence & Depth Critic',
+  'Final Synthesis',
 ];
 
-const EASE_OUT = EASE_SILKY;
-
-function PipelineStrip({ stage }) {
-  const isActive = stage === 'running';
-  const isStaged = stage === 'staged';
-
-  return (
-    <div className="glass-surface rounded-2xl p-5">
-      <div className="flex items-center justify-between border-b border-hairline pb-3 mb-4">
-        <span className="text-[13px] font-medium text-ink">Review steps</span>
-        <span className="text-xs text-ink-muted">
-          {isActive ? 'Comparing documents...' : isStaged ? 'Ready to run' : 'Waiting for images'}
-        </span>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-3 items-center">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          {REVIEW_STEPS.map((step) => (
-            <div
-              key={step.id}
-              className={`rounded-xl border px-3 py-3 transition-colors duration-200 flex items-center justify-between gap-2 ${
-                isActive
-                  ? 'border-brand-border bg-brand-soft'
-                  : isStaged
-                  ? 'glass-elevated border-hairline-hover'
-                  : 'glass-input'
-              }`}
-            >
-              <p className="text-xs font-medium text-ink">{step.name}</p>
-              {isActive && <Loader2 size={12} className="animate-spin text-brand shrink-0" />}
-              {isStaged && <Check size={12} className="text-success shrink-0" />}
-            </div>
-          ))}
-        </div>
-
-        <div className="hidden md:flex items-center justify-center text-ink-muted">
-          <ArrowRight size={14} strokeWidth={1.6} />
-        </div>
-
-        <div
-          className={`rounded-xl border px-4 py-3 flex items-center justify-between gap-3 transition-colors duration-200 ${
-            isActive
-              ? 'border-brand-border bg-brand-soft'
-              : 'glass-elevated'
-          }`}
-        >
-          <div>
-            <p className="text-xs font-medium text-ink">Final Verdict</p>
-            <p className="text-[11px] text-ink-muted mt-0.5">Match score and summary</p>
-          </div>
-          <span className="text-xs text-ink-secondary font-medium">
-            {isActive ? 'Working...' : 'Combined'}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function ATSMatcherView() {
-  const [activeTab, setActiveTab] = useState('match');
-  const [resumeImg, setResumeImg] = useState(null);
-  const [jdImg, setJdImg] = useState(null);
-  const [resumePreview, setResumePreview] = useState(null);
+  const [resumeSource, setResumeSource] = useState({ file: null, url: null, name: '', size: null });
+  const [trackName, setTrackName] = useState('');
+  const [jdMode, setJdMode] = useState('image');
+  const [jdFile, setJdFile] = useState(null);
   const [jdPreview, setJdPreview] = useState(null);
-  const [isUploading, setIsUploading] = useState(false);
-  const [pendingEvaluations, setPendingEvaluations] = useState([]);
-  const [loadingPending, setLoadingPending] = useState(false);
-  const resumeInputRef = useRef(null);
+  const [jdText, setJdText] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
+  const [activeJobId, setActiveJobId] = useState(null);
+  const [loadedReport, setLoadedReport] = useState(null);
   const jdInputRef = useRef(null);
-  const navigate = useNavigate();
+
   const location = useLocation();
-  const { user, getCurrentUser } = useAuth();
+  const navigate = useNavigate();
+  const { user, getCurrentUser, updateCredits } = useAuth();
 
-  const API_BASE_URL = import.meta.env.VITE_API_URL;
-
-  useEffect(() => {
-    if (!resumeImg) {
-      setResumePreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(resumeImg);
-    setResumePreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [resumeImg]);
+  const stream = useJobStream(activeJobId, {
+    onComplete: () => {
+      if (getCurrentUser) getCurrentUser();
+    },
+    onFail: () => {
+      if (getCurrentUser) getCurrentUser();
+    },
+  });
 
   useEffect(() => {
-    if (!jdImg) {
+    if (!jdFile) {
       setJdPreview(null);
-      return;
+      return undefined;
     }
-    const url = URL.createObjectURL(jdImg);
+    const url = URL.createObjectURL(jdFile);
     setJdPreview(url);
     return () => URL.revokeObjectURL(url);
-  }, [jdImg]);
+  }, [jdFile]);
 
   useEffect(() => {
-    const loadInitialImage = async () => {
-      if (location.state?.initialImage) {
-        try {
-          setIsUploading(true);
-          const response = await fetch(location.state.initialImage);
-          const blob = await response.blob();
-          const filename = location.state.initialImage.split('/').pop() || 'resume.png';
-          const loadedFile = new File([blob], filename, { type: blob.type || 'image/png' });
-          setResumeImg(loadedFile);
-        } catch (error) {
-          console.error('Failed to download dispatched resume:', error);
-        } finally {
-          setIsUploading(false);
-        }
+    const state = location.state;
+    if (!state) return;
+    if (state.initialImage) {
+      const name = String(state.initialImage).split('/').pop() || 'Saved Resume';
+      setResumeSource({ file: null, url: state.initialImage, name, size: null });
+    }
+    if (state.jobId) {
+      setActiveJobId(state.jobId);
+      setLoadedReport(null);
+    } else if (state.data) {
+      const dataStatus = String(state.data.status || '').toUpperCase();
+      if ((dataStatus === 'ACTIVE' || dataStatus === 'WAITING') && (state.data.jobId || state.data._id)) {
+        setActiveJobId(state.data.jobId || state.data._id);
+        setLoadedReport(null);
+      } else {
+        setLoadedReport(state.data);
+        setActiveJobId(null);
       }
-    };
-    loadInitialImage();
+    }
   }, [location.state]);
 
-  useEffect(() => {
-    let interval;
-    if (activeTab === 'pending') {
-      fetchActiveEvaluations();
-      interval = setInterval(fetchActiveEvaluations, 1000);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [activeTab]);
-
-  const fetchActiveEvaluations = async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/resume/api/v1/active/evaluations`, {
-        credentials: 'include',
-      });
-      const result = await response.json();
-      if (result.success && result.data) {
-        setPendingEvaluations(result.data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch active evaluations:', error);
-    } finally {
-      setLoadingPending(false);
-    }
-  };
-
-  const handleFileUpload = (e, target) => {
-    if (e.target.files && e.target.files[0]) {
-      if (target === 'resume') setResumeImg(e.target.files[0]);
-      if (target === 'jd') setJdImg(e.target.files[0]);
-    }
-  };
-
-  const handleInitializeMatch = async () => {
-    if (!resumeImg || !jdImg) {
-      alert('Please select both a Resume image and a Job Description image.');
-      return;
-    }
-    if (user && !user.isPro && (user.credits ?? 0) <= 0) {
-      alert('You have run out of credits. Please upgrade to PRO for unlimited usage!');
-      return;
-    }
-    setIsUploading(true);
-
-    const formData = new FormData();
-    formData.append('resumeImage', resumeImg);
-    formData.append('jdImage', jdImg);
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/resume/api/v1/evaluate`, {
-        method: 'POST',
-        body: formData,
-        credentials: 'include',
-      });
-      if (response.ok) {
-        setActiveTab('pending');
-        setResumeImg(null);
-        setJdImg(null);
-        if (getCurrentUser) getCurrentUser();
-      } else {
-        const result = await response.json();
-        alert(result.message || 'Evaluation initiation failed');
-      }
-    } catch (error) {
-      alert('Network error. Check backend connection.');
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
   const outOfCredits = user && !user.isPro && (user.credits ?? 0) <= 0;
+  const activeReport =
+    stream.status === 'COMPLETED' && stream.result
+      ? {
+          ...(stream.jobData || {}),
+          jobId: activeJobId,
+          type: 'EVALUATION',
+          status: 'COMPLETED',
+          result: stream.result,
+        }
+      : loadedReport;
 
-  const renderDropzone = ({
-    label,
-    filename,
-    hint,
-    previewUrl,
-    inputRef,
-    ariaLabel,
-    onChange,
-    onClear,
-  }) => (
-    <div
-      className={`glass-surface rounded-2xl overflow-hidden flex flex-col transition-[border-color] duration-150 ${
-        previewUrl ? 'border-brand-border' : ''
-      }`}
-    >
-      <div className="h-11 px-4 border-b border-hairline glass-elevated flex items-center justify-between gap-2">
-        <span className="text-[13px] font-medium text-ink">{label}</span>
-        {previewUrl && (
-          <div className="flex items-center gap-1.5">
-            <GlassButton
-              variant="secondary"
-              size="xs"
-              onClick={() => inputRef.current?.click()}
-              className="!h-7 !px-2.5 !text-xs !rounded-[9px]"
-            >
-              <RefreshCw size={11} strokeWidth={1.7} />
-              <span>Replace</span>
+  const isRunning = isSubmitting || (activeJobId && stream.status !== 'COMPLETED' && stream.status !== 'FAILED');
+  const hasResume = Boolean(resumeSource?.file || resumeSource?.url);
+  const hasJd = jdMode === 'image' ? Boolean(jdFile) : Boolean(jdText.trim());
+
+  const handleSubmit = async () => {
+    setSubmitError(null);
+    if (!hasResume) {
+      setSubmitError('Select a resume image or choose one from your Vault.');
+      return;
+    }
+    if (!hasJd) {
+      setSubmitError(
+        jdMode === 'image'
+          ? 'Upload a target job description image or switch to Paste JD Text.'
+          : 'Paste a target job description before running evaluation.'
+      );
+      return;
+    }
+    if (outOfCredits) {
+      setSubmitError('You have run out of credits. Upgrade to Pro for unlimited evaluations.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setLoadedReport(null);
+    setActiveJobId(null);
+
+    try {
+      const payload = await triggerEvaluation({
+        resumeImage: resumeSource.file || undefined,
+        resumeImageUrl: !resumeSource.file ? resumeSource.url : undefined,
+        jdImage: jdMode === 'image' ? jdFile : undefined,
+        jdText: jdMode === 'text' ? jdText.trim() : undefined,
+        trackName: trackName.trim() || undefined,
+      });
+      const jobId = payload?.data?.jobId || payload?.jobId || payload?.data?._id;
+      const remaining = payload?.data?.remainingCredits ?? payload?.remainingCredits;
+      if (remaining != null && updateCredits) {
+        updateCredits(remaining);
+      } else if (getCurrentUser) {
+        getCurrentUser();
+      }
+      if (jobId) {
+        setActiveJobId(jobId);
+      } else if (payload?.data?.result) {
+        setLoadedReport(payload.data);
+      }
+    } catch (err) {
+      setSubmitError(err.message || 'Evaluation could not be started.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleReset = () => {
+    setActiveJobId(null);
+    setLoadedReport(null);
+    setSubmitError(null);
+    stream.reset();
+  };
+
+  return (
+    <div className="flex flex-col gap-7">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 border-b border-hairline pb-6">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] leading-[1.15] text-ink">
+            ATS Scorecard
+          </h1>
+          <p className="text-sm font-normal text-ink-secondary mt-1 leading-[1.6]">
+            Extract your resume once, measure deterministic metrics, audit layout risks, and score alignment against the target role.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 self-start md:self-auto">
+          {activeReport && (
+            <GlassButton variant="secondary" size="xs" onClick={handleReset}>
+              New Evaluation
             </GlassButton>
-            <HoldToDeleteButton
-              compact
-              tooltip="Hold to remove"
-              tooltipPlacement="bottom"
-              ariaLabel={`Hold to remove ${label.toLowerCase()}`}
-              onDelete={onClear}
-            />
-          </div>
-        )}
+          )}
+          <GlassButton variant="ghost" size="xs" onClick={() => navigate('/ats-match-history')}>
+            <History size={13} strokeWidth={1.6} />
+            <span>History</span>
+          </GlassButton>
+        </div>
       </div>
 
-      <input
-        ref={inputRef}
-        type="file"
-        aria-label={ariaLabel}
-        className="hidden"
-        onChange={onChange}
-        accept="image/*"
-      />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <ResumeSourcePicker
+          label="Your Resume"
+          value={resumeSource}
+          onChange={setResumeSource}
+          showTrackName
+          trackName={trackName}
+          onTrackNameChange={setTrackName}
+          disabled={isRunning}
+        />
 
-      {previewUrl ? (
-        <div className="p-4 flex flex-col gap-3 flex-1">
-          <div className="relative h-56 rounded-xl overflow-hidden glass-input flex items-center justify-center p-2">
-            <img
-              src={previewUrl}
-              alt={`${label} preview`}
-              className="w-full h-full object-contain rounded-lg"
-            />
+        <div className="glass-surface rounded-2xl overflow-hidden flex flex-col">
+          <div className="min-h-12 px-4 py-2 border-b border-hairline glass-elevated flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-secondary">
+              Job Description
+            </span>
+            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[10px] glass-input">
+              <button
+                type="button"
+                disabled={isRunning}
+                onClick={() => setJdMode('image')}
+                className={`px-2.5 py-1 rounded-[8px] text-[11.5px] font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                  jdMode === 'image' ? 'glass-elevated text-ink' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                Upload JD Image
+              </button>
+              <button
+                type="button"
+                disabled={isRunning}
+                onClick={() => setJdMode('text')}
+                className={`px-2.5 py-1 rounded-[8px] text-[11.5px] font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                  jdMode === 'text' ? 'glass-elevated text-ink' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                Paste JD Text
+              </button>
+            </div>
           </div>
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="text-ink truncate">{filename}</span>
-            <span className="font-medium text-success shrink-0">Added</span>
+
+          <input
+            ref={jdInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            disabled={isRunning}
+            aria-label="Upload job description image"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) setJdFile(file);
+            }}
+          />
+
+          <div className="p-4 flex flex-col flex-1">
+            {jdMode === 'image' ? (
+              jdPreview ? (
+                <div className="flex flex-col gap-3 flex-1">
+                  <div className="relative h-52 rounded-xl glass-input overflow-hidden flex items-center justify-center p-2">
+                    <img
+                      src={jdPreview}
+                      alt="Job description preview"
+                      className="w-full h-full object-contain rounded-lg"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-ink truncate">{jdFile?.name}</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <GlassButton
+                        variant="secondary"
+                        size="xs"
+                        disabled={isRunning}
+                        onClick={() => jdInputRef.current?.click()}
+                        className="!h-7 !px-2.5 !text-xs !rounded-[9px]"
+                      >
+                        <RefreshCw size={11} strokeWidth={1.7} />
+                        <span>Replace</span>
+                      </GlassButton>
+                      <HoldToDeleteButton
+                        compact
+                        tooltip="Hold to remove"
+                        tooltipPlacement="bottom"
+                        ariaLabel="Hold to remove job description image"
+                        onDelete={() => {
+                          setJdFile(null);
+                          if (jdInputRef.current) jdInputRef.current.value = '';
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isRunning}
+                  onClick={() => jdInputRef.current?.click()}
+                  className="flex-1 min-h-[228px] rounded-xl border border-dashed border-hairline-hover glass-input p-6 flex flex-col items-center justify-center text-center gap-2.5 hover:border-brand-border transition-colors duration-150 cursor-pointer"
+                >
+                  <div className="w-10 h-10 rounded-xl glass-elevated flex items-center justify-center">
+                    <Upload size={17} strokeWidth={1.6} className="text-ink-secondary" />
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <p className="text-sm font-medium text-ink">Select job description image</p>
+                    <p className="font-mono text-[10.5px] uppercase tracking-wider text-ink-muted">
+                      JPEG · PNG · WebP
+                    </p>
+                  </div>
+                </button>
+              )
+            ) : (
+              <div className="flex flex-col gap-2 flex-1">
+                <div className="flex items-center gap-1.5 text-xs text-ink-muted">
+                  <FileText size={13} />
+                  <span>Paste full role requirements and responsibilities</span>
+                </div>
+                <textarea
+                  value={jdText}
+                  disabled={isRunning}
+                  onChange={(e) => setJdText(e.target.value)}
+                  placeholder="Paste the job description here..."
+                  className="glass-input flex-1 min-h-[200px] rounded-xl p-3 text-sm leading-relaxed placeholder:text-ink-muted resize-y"
+                />
+              </div>
+            )}
           </div>
         </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          className="flex-1 min-h-[268px] p-8 flex flex-col items-center justify-center text-center gap-3 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors duration-150 cursor-pointer"
-        >
-          <div className="w-11 h-11 rounded-xl glass-input flex items-center justify-center">
-            <ImageIcon size={19} strokeWidth={1.6} className="text-ink-secondary" />
-          </div>
-          <div>
-            <p className="text-sm font-medium text-ink">Select {label.toLowerCase()}</p>
-            <p className="text-xs text-ink-secondary mt-1">{hint}</p>
-          </div>
-          <span className="mt-2 glass-btn-secondary inline-flex items-center justify-center h-9 px-4 rounded-[12px] text-[13px] font-medium">
-            Choose image
-          </span>
-        </button>
-      )}
-    </div>
-  );
-
-  const stage = isUploading ? 'running' : resumeImg && jdImg ? 'staged' : 'idle';
-
-  const renderActiveWorkspace = () => (
-    <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {renderDropzone({
-          label: 'Your Resume',
-          filename: resumeImg?.name || '',
-          hint: 'Upload a clear screenshot or photo of your resume',
-          previewUrl: resumePreview,
-          inputRef: resumeInputRef,
-          ariaLabel: 'Upload resume image',
-          onChange: (e) => handleFileUpload(e, 'resume'),
-          onClear: () => {
-            setResumeImg(null);
-            if (resumeInputRef.current) resumeInputRef.current.value = '';
-          },
-        })}
-
-        {renderDropzone({
-          label: 'Job Description',
-          filename: jdImg?.name || '',
-          hint: 'Upload a screenshot of the role you are applying for',
-          previewUrl: jdPreview,
-          inputRef: jdInputRef,
-          ariaLabel: 'Upload job description image',
-          onChange: (e) => handleFileUpload(e, 'jd'),
-          onClear: () => {
-            setJdImg(null);
-            if (jdInputRef.current) jdInputRef.current.value = '';
-          },
-        })}
       </div>
 
-      <PipelineStrip stage={stage} />
+      {submitError && (
+        <div className="rounded-2xl bg-danger-soft border border-danger/30 px-4 py-3 flex items-center gap-2.5 text-xs font-medium text-danger">
+          <AlertCircle size={15} className="shrink-0" />
+          <span>{submitError}</span>
+        </div>
+      )}
 
       {outOfCredits ? (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl bg-danger-soft border border-danger/25 p-5">
@@ -348,118 +326,44 @@ export default function ATSMatcherView() {
             mode="ats"
             label="Evaluate ATS"
             loadingLabel="Evaluating ATS..."
-            isLoading={isUploading}
-            onClick={handleInitializeMatch}
+            isLoading={isRunning}
+            onClick={handleSubmit}
           />
         </div>
       )}
-    </div>
-  );
 
-  const renderPendingMatches = () => (
-    <div className="flex flex-col gap-5">
-      <div>
-        <h2 className="text-base font-semibold tracking-[-0.015em] text-ink">In progress</h2>
-        <p className="text-[13.5px] text-ink-secondary mt-0.5 leading-[1.6]">
-          Live status of your resume and job description comparisons.
-        </p>
-      </div>
+      {(activeJobId || isSubmitting) && !activeReport && stream.status !== 'FAILED' && (
+        <LiveAgentPipeline
+          title="ATS Evaluation Pipeline"
+          steps={stream.nodeProgress}
+          defaultSteps={EVAL_STEPS}
+          status={stream.status || 'WAITING'}
+          metrics={stream.metrics}
+        />
+      )}
 
-      {loadingPending ? (
-        <div className="flex flex-col gap-3">
-          {[1, 2].map((key) => (
-            <div key={key} className="h-24 rounded-2xl glass-surface animate-pulse" />
-          ))}
-        </div>
-      ) : pendingEvaluations.length === 0 ? (
-        <div className="glass-surface rounded-2xl p-12 text-center flex flex-col items-center gap-4">
-          <p className="text-sm text-ink-secondary">No evaluations running right now.</p>
-          <GlassButton variant="secondary" size="sm" onClick={() => setActiveTab('match')}>
-            Start an evaluation
-          </GlassButton>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-4">
-          <PipelineStrip stage="running" />
-          {pendingEvaluations.map((req) => (
-            <div
-              key={req.jobId}
-              className="glass-surface rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-            >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-10 h-10 rounded-xl glass-input flex items-center justify-center shrink-0">
-                  <Loader2 className="text-brand animate-spin" size={16} strokeWidth={1.75} />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-sm font-medium text-ink truncate">Alignment evaluation</h3>
-                  <p className="text-xs text-ink-muted mt-0.5 flex items-center gap-1.5">
-                    <Clock size={12} strokeWidth={1.6} />
-                    Comparing your resume with target role...
-                  </p>
-                </div>
-              </div>
-              <span className="inline-flex items-center text-xs font-medium text-brand">
-                In progress
-              </span>
-            </div>
-          ))}
+      {stream.status === 'FAILED' && (
+        <JobErrorRefundNotice
+          error={stream.error}
+          inputMeta={stream.inputMeta}
+          onRetry={handleSubmit}
+        />
+      )}
+
+      {activeReport && (
+        <div className="flex flex-col gap-5 pt-2">
+          {stream.status === 'COMPLETED' && stream.metrics && (
+            <LiveAgentPipeline
+              title="Completed Pipeline Telemetry"
+              steps={stream.nodeProgress}
+              defaultSteps={EVAL_STEPS}
+              status="COMPLETED"
+              metrics={stream.metrics}
+            />
+          )}
+          <EvaluationReportView job={activeReport} />
         </div>
       )}
-    </div>
-  );
-
-  return (
-    <div className="flex flex-col gap-7">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 border-b border-hairline pb-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] leading-[1.15] text-ink">
-            ATS Match
-          </h1>
-          <p className="text-sm font-normal text-ink-secondary mt-1 leading-[1.6]">
-            Compare your resume against a target job description for a clear match score and action plan.
-          </p>
-        </div>
-
-        <div className="inline-flex items-center gap-1 p-1 rounded-[13px] glass-surface self-start md:self-auto">
-          <GlassButton
-            variant={activeTab === 'match' ? 'secondary' : 'ghost'}
-            size="xs"
-            onClick={() => setActiveTab('match')}
-            icon={AnimatedScanJdIcon}
-          >
-            Evaluate
-          </GlassButton>
-          <GlassButton
-            variant={activeTab === 'pending' ? 'secondary' : 'ghost'}
-            size="xs"
-            onClick={() => setActiveTab('pending')}
-          >
-            <Clock size={13} strokeWidth={1.6} />
-            <span>In progress</span>
-          </GlassButton>
-          <GlassButton
-            variant="ghost"
-            size="xs"
-            onClick={() => navigate('/ats-match-history')}
-          >
-            <History size={13} strokeWidth={1.6} />
-            <span>History</span>
-          </GlassButton>
-        </div>
-      </div>
-
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeTab}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.2, ease: EASE_OUT }}
-        >
-          {activeTab === 'match' && renderActiveWorkspace()}
-          {activeTab === 'pending' && renderPendingMatches()}
-        </motion.div>
-      </AnimatePresence>
     </div>
   );
 }

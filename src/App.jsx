@@ -7,6 +7,11 @@ import Dashboard from './components/Dashboard';
 import RoasterView from './components/RoasterView';
 import EnhancerView from './components/EnhancerView';
 import ATSMatcherView from './components/ATSMatcherView';
+import ProofAuditorPage from './pages/ProofAuditorPage';
+import VersionComparePage from './pages/VersionComparePage';
+import InterviewBriefPage from './pages/InterviewBriefPage';
+import SharedReportPage from './pages/SharedReportPage';
+import AnalyticsHistoryPage from './pages/AnalyticsHistoryPage';
 import RoasterHistory from './components/history/RoasterHistory';
 import EnhancerHistory from './components/history/EnhancerHistory';
 import ATSMatchHistory from './components/history/ATSMatchHistory';
@@ -60,110 +65,175 @@ function AppContent() {
       >
         <Routes location={location}>
           <Route path="/" element={<Dashboard />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
-        <Route path="/contact" element={<Contact />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/share/:token" element={<SharedReportPage />} />
 
-        <Route
-          path="/roaster"
-          element={
-            <ProtectedRoute>
-              <RoasterView />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/enhancer"
-          element={
-            <ProtectedRoute>
-              <EnhancerView />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/ats-match"
-          element={
-            <ProtectedRoute>
-              <ATSMatcherView />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/resume-builder"
-          element={
-            <ProtectedRoute>
-              <ResumeBuilder />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/my-resumes"
-          element={
-            <ProtectedRoute>
-              <MyResumes />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/upgrade"
-          element={
-            <ProtectedRoute>
-              <Upgrade />
-            </ProtectedRoute>
-          }
-        />
+          <Route
+            path="/evaluate"
+            element={
+              <ProtectedRoute>
+                <ATSMatcherView />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/ats-match"
+            element={
+              <ProtectedRoute>
+                <ATSMatcherView />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/enhance"
+            element={
+              <ProtectedRoute>
+                <EnhancerView />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/enhancer"
+            element={
+              <ProtectedRoute>
+                <EnhancerView />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/roast"
+            element={
+              <ProtectedRoute>
+                <RoasterView />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/roaster"
+            element={
+              <ProtectedRoute>
+                <RoasterView />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/audit-proof"
+            element={
+              <ProtectedRoute>
+                <ProofAuditorPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/compare"
+            element={
+              <ProtectedRoute>
+                <VersionComparePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/interview-brief"
+            element={
+              <ProtectedRoute>
+                <InterviewBriefPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <AnalyticsHistoryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/history"
+            element={
+              <ProtectedRoute>
+                <AnalyticsHistoryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/resume-builder"
+            element={
+              <ProtectedRoute>
+                <ResumeBuilder />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/my-resumes"
+            element={
+              <ProtectedRoute>
+                <MyResumes />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/upgrade"
+            element={
+              <ProtectedRoute>
+                <Upgrade />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route
-          path="/roaster-history"
-          element={
-            <ProtectedRoute>
-              <RoasterHistory />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/enhancer-history"
-          element={
-            <ProtectedRoute>
-              <EnhancerHistory />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/ats-match-history"
-          element={
-            <ProtectedRoute>
-              <ATSMatchHistory />
-            </ProtectedRoute>
-          }
-        />
+          <Route
+            path="/roaster-history"
+            element={
+              <ProtectedRoute>
+                <RoasterHistory />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/enhancer-history"
+            element={
+              <ProtectedRoute>
+                <EnhancerHistory />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/ats-match-history"
+            element={
+              <ProtectedRoute>
+                <ATSMatchHistory />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route
-          path="/roast-result-detail"
-          element={
-            <ProtectedRoute>
-              <RoastResultDetail />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/atseval-result-detail"
-          element={
-            <ProtectedRoute>
-              <ATSEvalResultDetail />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/enhancement-result-detail"
-          element={
-            <ProtectedRoute>
-              <EnhancementResultDetail />
-            </ProtectedRoute>
-          }
-        />
+          <Route
+            path="/roast-result-detail"
+            element={
+              <ProtectedRoute>
+                <RoastResultDetail />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/atseval-result-detail"
+            element={
+              <ProtectedRoute>
+                <ATSEvalResultDetail />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/enhancement-result-detail"
+            element={
+              <ProtectedRoute>
+                <EnhancementResultDetail />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </motion.div>
     </Layout>
