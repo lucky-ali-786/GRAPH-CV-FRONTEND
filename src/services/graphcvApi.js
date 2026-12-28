@@ -1,4 +1,7 @@
-const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? 'http://localhost:8000' : '')
+).trim().replace(/\/+$/, '');
 const RESUME_API = `${API_BASE_URL}/resume/api/v1`;
 
 async function requestJson(url, options = {}) {

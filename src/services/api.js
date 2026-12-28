@@ -28,10 +28,9 @@ export function getAccessToken() {
 }
 
 const rawBase = (
-  import.meta.env.VITE_API_BASE_URL ||
-  import.meta.env.VITE_BACKEND_URL ||
-  'http://localhost:8000'
-).replace(/\/+$/, '');
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? 'http://localhost:8000' : '')
+).trim().replace(/\/+$/, '');
 
 export const API_V1_BASE = rawBase.endsWith('/api/v1') ? rawBase : `${rawBase}/api/v1`;
 
