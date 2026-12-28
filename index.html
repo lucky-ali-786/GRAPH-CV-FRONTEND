@@ -1,34 +1,22 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0A0D0C" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="shortcut icon" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
-    <title>Graph CV | Multi-Agent Resume & JD Evaluator</title>
+    <title>Graph CV — Tailor Your Resume in One Workspace</title>
     <meta
       name="description"
-      content="Upload images of your resume and target job description. Three AI evaluation nodes and a Final Judge produce actionable feedback alongside a built-in LaTeX resume editor and PDF export."
+      content="Upload your resume once, benchmark it against any job description, sharpen every bullet point, and export a clean LaTeX PDF—without switching tabs."
     />
     <meta property="og:title" content="Graph CV" />
     <meta
       property="og:description"
-      content="Upload your resume and JD images for 3-node + Final Judge evaluation and build clean resumes in the built-in LaTeX editor."
+      content="One-stop workspace for resume scoring, enhancement, roasting, and LaTeX PDF export."
     />
-    <script>
-      (function () {
-        try {
-          var saved = localStorage.getItem('graphcv-theme');
-          var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
-          document.documentElement.setAttribute('data-theme', theme);
-          document.documentElement.classList.toggle('dark', theme === 'dark');
-        } catch (e) {
-          document.documentElement.setAttribute('data-theme', 'dark');
-          document.documentElement.classList.add('dark');
-        }
-      })();
-    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -36,7 +24,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-canvas text-ink antialiased selection:bg-brand/25 selection:text-ink">
+  <body class="bg-[#0A0D0C] text-[#EDEDED] font-sans antialiased selection:bg-[#3ECF8E] selection:text-[#06130E]">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

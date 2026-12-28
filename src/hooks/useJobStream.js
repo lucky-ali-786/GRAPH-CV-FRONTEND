@@ -1,21 +1,22 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { getJobById, getJobStreamUrl } from '../services/graphcvApi';
+import { toolsApi } from '../services/api';
 
-const TERMINAL_STATES = new Set(['COMPLETED', 'FAILED']);
+const TERMINAL_STATUSES = new Set(['COMPLETED', 'FAILED']);
 
 export function useJobStream(jobId, { onComplete, onFail } = {}) {
   const [status, setStatus] = useState(null);
   const [nodeProgress, setNodeProgress] = useState([]);
   const [metrics, setMetrics] = useState(null);
   const [result, setResult] = useState(null);
-  const [inputMeta, setInputMeta] = useState(null);
   const [error, setError] = useState(null);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [transport, setTransport] = useState('sse');
   const [jobData, setJobData] = useState(null);
-  const [isStreaming, setIsStreaming] = useState(false);
 
   const onCompleteRef = useRef(onComplete);
   const onFailRef = useRef(onFail);
   const finalizedRef = useRef(false);
+  const startRef = useRef(null);
 
   useEffect(() => {
     onCompleteRef.current = onComplete;
@@ -27,11 +28,12 @@ export function useJobStream(jobId, { onComplete, onFail } = {}) {
     setNodeProgress([]);
     setMetrics(null);
     setResult(null);
-    setInputMeta(null);
     setError(null);
+    setElapsedMs(0);
+    setTransport('sse');
     setJobData(null);
-    setIsStreaming(false);
     finalizedRef.current = false;
+    startRef.current = null;
   }, []);
 
   useEffect(() => {
@@ -43,33 +45,69 @@ export function useJobStream(jobId, { onComplete, onFail } = {}) {
     let cancelled = false;
     let source = null;
     let pollTimer = null;
+    let clockTimer = null;
+
     finalizedRef.current = false;
+    startRef.current = Date.now();
+    setStatus('WAITING');
+    setNodeProgress([]);
+    setMetrics(null);
+    setResult(null);
     setError(null);
-    setIsStreaming(true);
+    setElapsedMs(0);
+    setTransport('sse');
+
+    const stopTimers = () => {
+      if (source) {
+        source.close();
+        source = null;
+      }
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      if (clockTimer) {
+        clearInterval(clockTimer);
+        clockTimer = null;
+      }
+    };
+
+    clockTimer = setInterval(() => {
+      if (!cancelled && !finalizedRef.current && startRef.current) {
+        setElapsedMs(Date.now() - startRef.current);
+      }
+    }, 100);
 
     const applyPayload = (raw) => {
       if (cancelled || !raw) return;
-      const data = raw.data || raw;
+      const data = raw.data && typeof raw.data === 'object' ? raw.data : raw;
       const nextStatus = data.status ? String(data.status).toUpperCase() : null;
+
       if (nextStatus) setStatus(nextStatus);
-      if (Array.isArray(data.nodeProgress)) setNodeProgress(data.nodeProgress);
+      if (Array.isArray(data.nodeProgress)) {
+        setNodeProgress(data.nodeProgress);
+      } else if (data.node || data.nodeId || data.label) {
+        const key = data.node || data.nodeId || data.label;
+        setNodeProgress((prev) => {
+          const idx = prev.findIndex((item) => (item.node || item.nodeId || item.label) === key);
+          if (idx === -1) return [...prev, data];
+          const next = [...prev];
+          next[idx] = { ...next[idx], ...data };
+          return next;
+        });
+      }
+
       if (data.metrics) setMetrics(data.metrics);
       if (data.result !== undefined) setResult(data.result);
-      if (data.inputMeta) setInputMeta(data.inputMeta);
       if (data.error || data.result?.error) setError(data.error || data.result?.error);
-      setJobData(data);
+      setJobData((prev) => ({ ...(prev || {}), ...data }));
 
-      if (nextStatus && TERMINAL_STATES.has(nextStatus) && !finalizedRef.current) {
+      if (nextStatus && TERMINAL_STATUSES.has(nextStatus) && !finalizedRef.current) {
         finalizedRef.current = true;
-        setIsStreaming(false);
-        if (source) {
-          source.close();
-          source = null;
+        if (startRef.current) {
+          setElapsedMs(data.metrics?.totalDurationMs || Date.now() - startRef.current);
         }
-        if (pollTimer) {
-          clearInterval(pollTimer);
-          pollTimer = null;
-        }
+        stopTimers();
         if (nextStatus === 'COMPLETED' && onCompleteRef.current) {
           onCompleteRef.current(data);
         } else if (nextStatus === 'FAILED' && onFailRef.current) {
@@ -78,64 +116,33 @@ export function useJobStream(jobId, { onComplete, onFail } = {}) {
       }
     };
 
-    const mergeNodeEvent = (eventData) => {
-      if (cancelled || !eventData) return;
-      if (eventData.status) {
-        const st = String(eventData.status).toUpperCase();
-        if (TERMINAL_STATES.has(st)) {
-          applyPayload(eventData);
-          return;
-        }
-        setStatus(st);
-      }
-      if (Array.isArray(eventData.nodeProgress)) {
-        setNodeProgress(eventData.nodeProgress);
-      } else if (eventData.node || eventData.id || eventData.label) {
-        const key = eventData.node || eventData.id || eventData.label;
-        setNodeProgress((prev) => {
-          const idx = prev.findIndex((item) => (item.node || item.id || item.label) === key);
-          if (idx === -1) return [...prev, eventData];
-          const next = [...prev];
-          next[idx] = { ...next[idx], ...eventData };
-          return next;
-        });
-      }
-      if (eventData.metrics) setMetrics(eventData.metrics);
-      if (eventData.result !== undefined) setResult(eventData.result);
-      if (eventData.inputMeta) setInputMeta(eventData.inputMeta);
-      if (eventData.error) setError(eventData.error);
-    };
-
     const startPolling = () => {
       if (cancelled || pollTimer || finalizedRef.current) return;
+      setTransport('polling');
+
       const pollOnce = async () => {
         if (cancelled || finalizedRef.current) return;
         try {
-          const payload = await getJobById(jobId);
+          const payload = await toolsApi.getJob(jobId);
           applyPayload(payload);
         } catch (err) {
           if (!cancelled && err.status === 404) {
-            setError(err.message);
-            setIsStreaming(false);
-            if (pollTimer) {
-              clearInterval(pollTimer);
-              pollTimer = null;
-            }
+            finalizedRef.current = true;
+            setError(err.message || 'Job not found');
+            setStatus('FAILED');
+            stopTimers();
           }
         }
       };
+
       pollOnce();
-      pollTimer = setInterval(pollOnce, 3000);
+      pollTimer = setInterval(pollOnce, 2500);
     };
 
-    const handleMessage = (evt) => {
+    const handleMessage = (event) => {
       try {
-        const parsed = JSON.parse(evt.data);
-        if (evt.type === 'snapshot') {
-          applyPayload(parsed);
-        } else {
-          mergeNodeEvent(parsed);
-        }
+        const parsed = JSON.parse(event.data);
+        applyPayload(parsed);
       } catch {
         return;
       }
@@ -143,19 +150,19 @@ export function useJobStream(jobId, { onComplete, onFail } = {}) {
 
     if (typeof EventSource !== 'undefined') {
       try {
-        source = new EventSource(getJobStreamUrl(jobId), { withCredentials: true });
+        source = new EventSource(toolsApi.getJobStreamUrl(jobId), { withCredentials: true });
+        source.onmessage = handleMessage;
         source.addEventListener('snapshot', handleMessage);
         source.addEventListener('node', handleMessage);
         source.addEventListener('progress', handleMessage);
         source.addEventListener('complete', handleMessage);
         source.addEventListener('failed', handleMessage);
-        source.onmessage = handleMessage;
         source.onerror = () => {
           if (source) {
             source.close();
             source = null;
           }
-          if (!finalizedRef.current && !cancelled) {
+          if (!cancelled && !finalizedRef.current) {
             startPolling();
           }
         };
@@ -168,14 +175,7 @@ export function useJobStream(jobId, { onComplete, onFail } = {}) {
 
     return () => {
       cancelled = true;
-      if (source) {
-        source.close();
-        source = null;
-      }
-      if (pollTimer) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-      }
+      stopTimers();
     };
   }, [jobId, reset]);
 
@@ -184,10 +184,11 @@ export function useJobStream(jobId, { onComplete, onFail } = {}) {
     nodeProgress,
     metrics,
     result,
-    inputMeta,
     error,
+    elapsedMs,
+    transport,
     jobData,
-    isStreaming,
+    isRunning: Boolean(jobId && status && !TERMINAL_STATUSES.has(status)),
     reset,
   };
 }

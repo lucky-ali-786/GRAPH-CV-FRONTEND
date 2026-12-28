@@ -1,255 +1,90 @@
-import React, { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { MotionConfig, motion, useReducedMotion } from 'motion/react';
-import { DEFAULT_MOTION_TRANSITION, EASE_SILKY, DURATION } from './lib/motion';
-import Layout from './components/Layout';
-import Dashboard from './components/Dashboard';
-import RoasterView from './components/RoasterView';
-import EnhancerView from './components/EnhancerView';
-import ATSMatcherView from './components/ATSMatcherView';
-import ProofAuditorPage from './pages/ProofAuditorPage';
-import VersionComparePage from './pages/VersionComparePage';
-import InterviewBriefPage from './pages/InterviewBriefPage';
-import SharedReportPage from './pages/SharedReportPage';
-import AnalyticsHistoryPage from './pages/AnalyticsHistoryPage';
-import RoasterHistory from './components/history/RoasterHistory';
-import EnhancerHistory from './components/history/EnhancerHistory';
-import ATSMatchHistory from './components/history/ATSMatchHistory';
-import RoastResultDetail from './components/history/RoastResultDetail';
-import ATSEvalResultDetail from './components/history/ATSEvalResultDetail';
-import EnhancementResultDetail from './components/history/EnhancementResultDetail';
-import Login from './components/Login';
-import Signup from './components/Signup';
-import ResumeBuilder from './components/ResumeBuilder';
-import MyResumes from './components/MyResumes.jsx';
-import Upgrade from './components/Upgrade';
-import Contact from './pages/Contact';
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { ThemeProvider } from './components/theme/PaperThemeTransition';
-import { PipelineLoader } from './components/ui/GraphCvLoaders';
+import { ToastProvider } from './components/ui/ToastProvider';
+import AppLayout from './components/layout/AppLayout';
+import LandingPage from './pages/LandingPage';
+import ContactPage from './pages/ContactPage';
+import LoginPage from './pages/LoginPage';
+import SignupPage from './pages/SignupPage';
+import ProfilePage from './pages/ProfilePage';
+import AtsEvaluatorPage from './pages/AtsEvaluatorPage';
+import EnhancerPage from './pages/EnhancerPage';
+import LatexEditorPage from './pages/LatexEditorPage';
+import RoasterPage from './pages/RoasterPage';
+import HistoryPage from './pages/HistoryPage';
 
-function ScrollToTop() {
-  const { pathname, hash } = useLocation();
-  useEffect(() => {
-    if (hash) return;
-    window.scrollTo(0, 0);
-  }, [pathname, hash]);
-  return null;
+function AuthLoadingShell() {
+  return (
+    <div className="min-h-screen bg-[#0A0D0C] obsidian-ambient flex flex-col">
+      <div className="h-14 border-b border-white/[0.08] px-6 flex items-center justify-between">
+        <div className="skeleton-block h-5 w-28 rounded-md" />
+        <div className="hidden md:flex items-center gap-3">
+          <div className="skeleton-block h-4 w-16 rounded-md" />
+          <div className="skeleton-block h-4 w-16 rounded-md" />
+          <div className="skeleton-block h-4 w-16 rounded-md" />
+        </div>
+        <div className="skeleton-block h-8 w-24 rounded-lg" />
+      </div>
+      <div className="max-w-5xl w-full mx-auto px-6 py-10 flex flex-col gap-5">
+        <div className="skeleton-block h-8 w-64 rounded-lg" />
+        <div className="skeleton-block h-40 w-full rounded-2xl" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="skeleton-block h-32 rounded-2xl" />
+          <div className="skeleton-block h-32 rounded-2xl" />
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
-  if (loading) {
-    return (
-      <div className="py-20 flex items-center justify-center">
-        <PipelineLoader compact statusText="verifying session..." />
-      </div>
-    );
-  }
+  if (loading) return <AuthLoadingShell />;
   if (!user) return <Navigate to="/login" replace />;
   return children;
 }
 
-function AppContent() {
-  const location = useLocation();
-  const shouldReduceMotion = useReducedMotion();
-
-  return (
-    <Layout>
-      <ScrollToTop />
-      <motion.div
-        key={location.pathname}
-        initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: DURATION.surface, ease: EASE_SILKY }}
-      >
-        <Routes location={location}>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<Signup />} />
-          <Route path="/contact" element={<Contact />} />
-          <Route path="/share/:token" element={<SharedReportPage />} />
-
-          <Route
-            path="/evaluate"
-            element={
-              <ProtectedRoute>
-                <ATSMatcherView />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/ats-match"
-            element={
-              <ProtectedRoute>
-                <ATSMatcherView />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/enhance"
-            element={
-              <ProtectedRoute>
-                <EnhancerView />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/enhancer"
-            element={
-              <ProtectedRoute>
-                <EnhancerView />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/roast"
-            element={
-              <ProtectedRoute>
-                <RoasterView />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/roaster"
-            element={
-              <ProtectedRoute>
-                <RoasterView />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/audit-proof"
-            element={
-              <ProtectedRoute>
-                <ProofAuditorPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/compare"
-            element={
-              <ProtectedRoute>
-                <VersionComparePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/interview-brief"
-            element={
-              <ProtectedRoute>
-                <InterviewBriefPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <AnalyticsHistoryPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/history"
-            element={
-              <ProtectedRoute>
-                <AnalyticsHistoryPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/resume-builder"
-            element={
-              <ProtectedRoute>
-                <ResumeBuilder />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/my-resumes"
-            element={
-              <ProtectedRoute>
-                <MyResumes />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/upgrade"
-            element={
-              <ProtectedRoute>
-                <Upgrade />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/roaster-history"
-            element={
-              <ProtectedRoute>
-                <RoasterHistory />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/enhancer-history"
-            element={
-              <ProtectedRoute>
-                <EnhancerHistory />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/ats-match-history"
-            element={
-              <ProtectedRoute>
-                <ATSMatchHistory />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/roast-result-detail"
-            element={
-              <ProtectedRoute>
-                <RoastResultDetail />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/atseval-result-detail"
-            element={
-              <ProtectedRoute>
-                <ATSEvalResultDetail />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/enhancement-result-detail"
-            element={
-              <ProtectedRoute>
-                <EnhancementResultDetail />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </motion.div>
-    </Layout>
-  );
-}
-
 export default function App() {
   return (
-    <MotionConfig reducedMotion="user" transition={DEFAULT_MOTION_TRANSITION}>
-      <ThemeProvider>
+    <MotionConfig reducedMotion="user">
+      <ToastProvider>
         <AuthProvider>
           <BrowserRouter>
-            <AppContent />
+            <Routes>
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/contact" element={<ContactPage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/signup" element={<SignupPage />} />
+              <Route path="/register" element={<SignupPage />} />
+
+              <Route
+                element={
+                  <ProtectedRoute>
+                    <AppLayout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route path="/profile" element={<ProfilePage />} />
+                <Route path="/evaluate" element={<AtsEvaluatorPage />} />
+                <Route path="/enhance" element={<EnhancerPage />} />
+                <Route path="/latex" element={<LatexEditorPage />} />
+                <Route path="/roast" element={<RoasterPage />} />
+                <Route path="/history" element={<HistoryPage />} />
+              </Route>
+
+              <Route path="/ats-match" element={<Navigate to="/evaluate" replace />} />
+              <Route path="/enhancer" element={<Navigate to="/enhance" replace />} />
+              <Route path="/roaster" element={<Navigate to="/roast" replace />} />
+              <Route path="/resume-builder" element={<Navigate to="/latex" replace />} />
+              <Route path="/dashboard" element={<Navigate to="/history" replace />} />
+              <Route path="/my-resumes" element={<Navigate to="/profile" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
           </BrowserRouter>
         </AuthProvider>
-      </ThemeProvider>
+      </ToastProvider>
     </MotionConfig>
   );
 }
