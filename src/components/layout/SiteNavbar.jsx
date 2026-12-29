@@ -14,6 +14,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import GraphCVLogo from '../brand/GraphCVLogo';
 import SignOutDialog from '../ui/SignOutDialog';
+import AnimatedIcon from '../ui/AnimatedIcon';
 
 const PRIMARY_LINKS = [
   { label: 'Home', to: '/' },
@@ -21,6 +22,7 @@ const PRIMARY_LINKS = [
   { label: 'ATS Score Evaluator', to: '/evaluate' },
   { label: 'Roaster', to: '/roast' },
   { label: 'Enhancer', to: '/enhance' },
+  { label: 'Open Source', to: '/open-source' },
 ];
 
 const WORKSPACE_MENU_LINKS = [
@@ -124,9 +126,9 @@ export default function SiteNavbar() {
                       type="button"
                       onClick={() => setMobileOpen(false)}
                       aria-label="Close navigation menu"
-                      className="h-8 w-8 rounded-lg border border-white/[0.1] bg-[#111614] text-[#8E9994] hover:text-[#EDEDED] inline-flex items-center justify-center cursor-pointer"
+                      className="group h-8 w-8 rounded-lg border border-white/[0.1] bg-[#111614] text-[#8E9994] hover:text-[#EDEDED] inline-flex items-center justify-center cursor-pointer"
                     >
-                      <X size={16} strokeWidth={1.65} />
+                      <AnimatedIcon icon={X} effect="close" size={16} strokeWidth={1.65} />
                     </button>
                   </div>
 
@@ -161,13 +163,18 @@ export default function SiteNavbar() {
                           <Link
                             key={item.to}
                             to={item.to}
-                            className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg font-sans text-[14px] font-medium transition-colors duration-150 ${
+                            className={`group flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg font-sans text-[14px] font-medium transition-colors duration-150 ${
                               active
                                 ? 'bg-[#18201D] text-[#3ECF8E] border border-[#3ECF8E]/25'
                                 : 'text-[#8E9994] hover:bg-[#18201D] hover:text-[#EDEDED]'
                             }`}
                           >
-                            <Icon size={15} strokeWidth={1.65} />
+                            <AnimatedIcon
+                              icon={Icon}
+                              effect={item.to === '/latex' ? 'file' : 'pop'}
+                              size={15}
+                              strokeWidth={1.65}
+                            />
                             <span>{item.label === 'Run History' ? 'History' : item.label}</span>
                           </Link>
                         );
@@ -189,9 +196,9 @@ export default function SiteNavbar() {
                         <button
                           type="button"
                           onClick={requestSignOut}
-                          className="h-10 w-full rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-400 text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
+                          className="group h-10 w-full rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-400 text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
                         >
-                          <LogOut size={15} strokeWidth={1.65} />
+                          <AnimatedIcon icon={LogOut} effect="logout" size={15} strokeWidth={1.65} />
                           <span>Sign Out</span>
                         </button>
                       </>
@@ -260,13 +267,13 @@ export default function SiteNavbar() {
               <>
                 <Link
                   to="/latex"
-                  className={`hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border font-sans text-[13px] font-medium whitespace-nowrap transition-colors duration-150 ${
+                  className={`group hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border font-sans text-[13px] font-medium whitespace-nowrap transition-colors duration-150 ${
                     location.pathname === '/latex'
                       ? 'bg-[#18201D] border-[#3ECF8E]/40 text-[#3ECF8E]'
                       : 'bg-[#070A09] border-white/[0.1] text-[#EDEDED] hover:border-[#3ECF8E]/35'
                   }`}
                 >
-                  <FileCode2 size={13.5} strokeWidth={1.65} className="text-[#3ECF8E]" />
+                  <AnimatedIcon icon={FileCode2} effect="file" size={13.5} strokeWidth={1.65} className="text-[#3ECF8E]" />
                   <span>LaTeX Studio</span>
                 </Link>
 
@@ -276,7 +283,7 @@ export default function SiteNavbar() {
                     onClick={() => setMenuOpen((prev) => !prev)}
                     aria-expanded={menuOpen}
                     aria-haspopup="menu"
-                    className="h-9 pl-1.5 pr-2.5 rounded-lg bg-[#111614] border border-white/[0.08] hover:border-[#3ECF8E]/35 inline-flex items-center gap-2 text-[13px] font-medium text-[#EDEDED] cursor-pointer transition-colors duration-150"
+                    className="group h-9 pl-1.5 pr-2.5 rounded-lg bg-[#111614] border border-white/[0.08] hover:border-[#3ECF8E]/35 inline-flex items-center gap-2 text-[13px] font-medium text-[#EDEDED] cursor-pointer transition-colors duration-150"
                   >
                     <span className="w-6 h-6 rounded-md bg-[#18201D] border border-[#3ECF8E]/25 flex items-center justify-center font-mono text-[10px] font-semibold text-[#3ECF8E]">
                       {initials || 'U'}
@@ -313,26 +320,26 @@ export default function SiteNavbar() {
                         <Link
                           role="menuitem"
                           to="/profile"
-                          className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 ${
+                          className={`group flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 ${
                             location.pathname === '/profile'
                               ? 'bg-[#18201D] text-[#3ECF8E]'
                               : 'text-[#8E9994] hover:bg-[#18201D] hover:text-[#EDEDED]'
                           }`}
                         >
-                          <User size={14} strokeWidth={1.65} />
+                          <AnimatedIcon icon={User} effect="pop" size={14} strokeWidth={1.65} />
                           <span>Profile &amp; Vault</span>
                         </Link>
 
                         <Link
                           role="menuitem"
                           to="/history"
-                          className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 ${
+                          className={`group flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 ${
                             location.pathname === '/history'
                               ? 'bg-[#18201D] text-[#3ECF8E]'
                               : 'text-[#8E9994] hover:bg-[#18201D] hover:text-[#EDEDED]'
                           }`}
                         >
-                          <History size={14} strokeWidth={1.65} />
+                          <AnimatedIcon icon={History} effect="pop" size={14} strokeWidth={1.65} />
                           <span>Run History</span>
                         </Link>
 
@@ -341,9 +348,9 @@ export default function SiteNavbar() {
                             type="button"
                             role="menuitem"
                             onClick={requestSignOut}
-                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer transition-colors duration-150"
+                            className="group w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer transition-colors duration-150"
                           >
-                            <LogOut size={14} strokeWidth={1.65} />
+                            <AnimatedIcon icon={LogOut} effect="logout" size={14} strokeWidth={1.65} />
                             <span>Sign Out</span>
                           </button>
                         </div>
@@ -373,9 +380,9 @@ export default function SiteNavbar() {
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden h-9 w-9 rounded-lg border border-white/[0.1] bg-[#111614] hover:border-[#3ECF8E]/30 text-[#EDEDED] inline-flex items-center justify-center cursor-pointer transition-colors duration-150"
+              className="group lg:hidden h-9 w-9 rounded-lg border border-white/[0.1] bg-[#111614] hover:border-[#3ECF8E]/30 text-[#EDEDED] inline-flex items-center justify-center cursor-pointer transition-colors duration-150"
             >
-              <Menu size={17} strokeWidth={1.65} />
+              <AnimatedIcon icon={Menu} effect="pop" size={17} strokeWidth={1.65} />
             </button>
           </div>
         </div>

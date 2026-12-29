@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Copy, Check } from 'lucide-react';
+import AnimatedIcon from './AnimatedIcon';
 
 export default function CopyButton({
   text = '',
@@ -30,16 +31,16 @@ export default function CopyButton({
     <button
       type="button"
       onClick={handleCopy}
-      className={`inline-flex items-center justify-center font-medium border cursor-pointer transition-colors duration-150 ${sizeClass} ${
+      className={`group inline-flex items-center justify-center font-medium border cursor-pointer transition-colors duration-150 ${sizeClass} ${
         copied
           ? 'bg-[#3ECF8E]/12 border-[#3ECF8E]/30 text-[#3ECF8E]'
           : 'bg-[#111614] border-white/[0.09] text-[#8E9994] hover:text-[#EDEDED] hover:border-[#3ECF8E]/30'
       } ${className}`}
     >
       {copied ? (
-        <Check size={12} strokeWidth={2} className="text-[#3ECF8E] shrink-0" />
+        <AnimatedIcon icon={Check} effect="pop" size={12} strokeWidth={2} className="text-[#3ECF8E]" />
       ) : (
-        <Copy size={12} strokeWidth={1.65} className="shrink-0" />
+        <AnimatedIcon icon={Copy} effect="pop" size={12} strokeWidth={1.65} />
       )}
       <span>{copied ? copiedLabel : label}</span>
     </button>

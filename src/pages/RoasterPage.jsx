@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Flame, AlertCircle, Eye, EyeOff, Quote, Wrench, CheckCircle2, Loader2 } from 'lucide-react';
+import { Flame, AlertCircle, Eye, EyeOff, Quote, Wrench, CheckCircle2, Loader2, FileCode2, ArrowRight } from 'lucide-react';
 import { toolsApi } from '../services/api';
 import { useJobQueue } from '../context/JobQueueContext';
 import { useToast } from '../components/ui/ToastProvider';
+import AnimatedIcon from '../components/ui/AnimatedIcon';
 import ResumePicker from '../components/ui/ResumePicker';
 import ResumeProcessingStage from '../components/ui/ResumeProcessingStage';
 import { RoastResultSkeleton } from '../components/ui/Skeleton';
@@ -93,12 +94,14 @@ function BurnCard({ item }) {
   );
 }
 
-export function RoastReportView({ result }) {
+export function RoastReportView({ result, resumeId }) {
   if (!result) return null;
 
   const headline = result.headline_burn || result.headline || 'Critique complete.';
   const monologue = result.roast || result.summary || '';
   const burns = Array.isArray(result.section_burns) ? result.section_burns : [];
+  const latexHref = resumeId ? `/latex?resumeId=${encodeURIComponent(resumeId)}` : '/latex';
+  const handoffState = resumeId ? { resumeId } : undefined;
 
   return (
     <div className="flex flex-col gap-5">
@@ -137,6 +140,33 @@ export function RoastReportView({ result }) {
           ))}
         </div>
       )}
+
+      <div className="glass-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-[#8E9994]">
+          Want to rewrite the flagged lines directly inside your resume?
+        </p>
+        <Link
+          to={latexHref}
+          state={handoffState}
+          className="group h-11 px-5 rounded-full bg-[#111614] border border-[#3ECF8E]/40 text-[#EDEDED] hover:bg-[#18201D] hover:border-[#3ECF8E] text-xs font-medium inline-flex items-center gap-2 transition-colors"
+        >
+          <AnimatedIcon
+            icon={FileCode2}
+            effect="file"
+            size={15}
+            strokeWidth={1.75}
+            className="text-[#3ECF8E]"
+          />
+          <span>Fix these in LaTeX Studio</span>
+          <AnimatedIcon
+            icon={ArrowRight}
+            effect="nudge-right"
+            size={14}
+            strokeWidth={1.85}
+            className="text-[#3ECF8E]"
+          />
+        </Link>
+      </div>
     </div>
   );
 }
@@ -361,7 +391,7 @@ export default function RoasterPage() {
       )}
 
       {activeRun && activeRunIsSuccess && activeRun.result && (
-        <RoastReportView result={activeRun.result} />
+        <RoastReportView result={activeRun.result} resumeId={activeRun.resumeId} />
       )}
     </div>
   );

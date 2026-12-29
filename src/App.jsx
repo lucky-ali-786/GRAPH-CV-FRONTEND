@@ -15,6 +15,7 @@ import EnhancerPage from './pages/EnhancerPage';
 import LatexEditorPage from './pages/LatexEditorPage';
 import RoasterPage from './pages/RoasterPage';
 import HistoryPage from './pages/HistoryPage';
+import OpenSourcePage from './pages/OpenSourcePage';
 
 function AuthExpiryNavigator() {
   const navigate = useNavigate();
@@ -104,6 +105,7 @@ export default function App() {
                   <Route path="/latex" element={<LatexEditorPage />} />
                   <Route path="/roast" element={<RoasterPage />} />
                   <Route path="/history" element={<HistoryPage />} />
+                  <Route path="/open-source" element={<OpenSourcePage />} />
                 </Route>
 
                 <Route path="/ats-match" element={<Navigate to="/evaluate" replace />} />

@@ -163,7 +163,7 @@ function JobDetailDrawer({ job, onClose, onJobUpdated }) {
           ) : type.includes('enhance') ? (
             <EnhancerReportView result={resolvedResult} mode={mode} resumeId={resumeId} />
           ) : type.includes('roast') ? (
-            <RoastReportView result={resolvedResult} />
+            <RoastReportView result={resolvedResult} resumeId={resumeId} />
           ) : (
             <div className="glass-card rounded-2xl p-5">
               <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#5C6963] block mb-3">

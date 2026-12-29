@@ -202,6 +202,318 @@
   background: rgba(62, 207, 142, 0.35);
 }
 
+@keyframes icon-wiggle {
+  0% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(-10deg);
+  }
+  40% {
+    transform: rotate(10deg);
+  }
+  60% {
+    transform: rotate(-6deg);
+  }
+  80% {
+    transform: rotate(6deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.ui-icon,
+svg.lucide:not(.animate-spin) {
+  transform-origin: center;
+  will-change: transform;
+  transition:
+    transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 180ms var(--ease-precision);
+}
+
+.ui-icon svg.lucide {
+  transition: none;
+  transform: none !important;
+  animation: none !important;
+}
+
+.group:hover .ui-icon[data-icon-effect="nudge-right"],
+button:hover .ui-icon[data-icon-effect="nudge-right"],
+a:hover .ui-icon[data-icon-effect="nudge-right"],
+.group:hover svg.lucide-arrow-right:not(.animate-spin),
+button:hover svg.lucide-arrow-right:not(.animate-spin),
+a:hover svg.lucide-arrow-right:not(.animate-spin),
+svg.lucide-arrow-right:not(.animate-spin):hover,
+.group:hover svg.lucide-chevron-right:not(.animate-spin),
+button:hover svg.lucide-chevron-right:not(.animate-spin),
+a:hover svg.lucide-chevron-right:not(.animate-spin),
+svg.lucide-chevron-right:not(.animate-spin):hover {
+  transform: translateX(3px);
+}
+
+.group:hover .ui-icon[data-icon-effect="nudge-left"],
+button:hover .ui-icon[data-icon-effect="nudge-left"],
+a:hover .ui-icon[data-icon-effect="nudge-left"],
+.group:hover svg.lucide-arrow-left:not(.animate-spin),
+button:hover svg.lucide-arrow-left:not(.animate-spin),
+a:hover svg.lucide-arrow-left:not(.animate-spin),
+svg.lucide-arrow-left:not(.animate-spin):hover,
+.group:hover svg.lucide-chevron-left:not(.animate-spin),
+button:hover svg.lucide-chevron-left:not(.animate-spin),
+a:hover svg.lucide-chevron-left:not(.animate-spin),
+svg.lucide-chevron-left:not(.animate-spin):hover {
+  transform: translateX(-3px);
+}
+
+.group:hover .ui-icon[data-icon-effect="nudge-down"],
+button:hover .ui-icon[data-icon-effect="nudge-down"],
+a:hover .ui-icon[data-icon-effect="nudge-down"],
+.group:hover svg.lucide-chevron-down:not(.animate-spin),
+button:hover svg.lucide-chevron-down:not(.animate-spin),
+a:hover svg.lucide-chevron-down:not(.animate-spin),
+svg.lucide-chevron-down:not(.animate-spin):hover {
+  transform: translateY(2px);
+}
+
+.group:hover .ui-icon[data-icon-effect="nudge-up"],
+button:hover .ui-icon[data-icon-effect="nudge-up"],
+a:hover .ui-icon[data-icon-effect="nudge-up"],
+.group:hover svg.lucide-chevron-up:not(.animate-spin),
+button:hover svg.lucide-chevron-up:not(.animate-spin),
+a:hover svg.lucide-chevron-up:not(.animate-spin),
+svg.lucide-chevron-up:not(.animate-spin):hover,
+.group:hover svg.lucide-arrow-up:not(.animate-spin),
+button:hover svg.lucide-arrow-up:not(.animate-spin),
+a:hover svg.lucide-arrow-up:not(.animate-spin),
+svg.lucide-arrow-up:not(.animate-spin):hover {
+  transform: translateY(-2.5px);
+}
+
+.group:hover .ui-icon[data-icon-effect="spin"],
+button:hover .ui-icon[data-icon-effect="spin"],
+a:hover .ui-icon[data-icon-effect="spin"],
+.group:hover svg.lucide-refresh-cw:not(.animate-spin),
+button:hover svg.lucide-refresh-cw:not(.animate-spin),
+a:hover svg.lucide-refresh-cw:not(.animate-spin),
+svg.lucide-refresh-cw:not(.animate-spin):hover,
+.group:hover svg.lucide-rotate-ccw:not(.animate-spin),
+button:hover svg.lucide-rotate-ccw:not(.animate-spin),
+a:hover svg.lucide-rotate-ccw:not(.animate-spin),
+svg.lucide-rotate-ccw:not(.animate-spin):hover {
+  transform: rotate(180deg);
+}
+
+.group:hover .ui-icon[data-icon-effect="upload"],
+button:hover .ui-icon[data-icon-effect="upload"],
+a:hover .ui-icon[data-icon-effect="upload"],
+.group:hover svg.lucide-upload:not(.animate-spin),
+button:hover svg.lucide-upload:not(.animate-spin),
+a:hover svg.lucide-upload:not(.animate-spin),
+svg.lucide-upload:not(.animate-spin):hover,
+.group:hover svg.lucide-cloud-upload:not(.animate-spin),
+button:hover svg.lucide-cloud-upload:not(.animate-spin),
+a:hover svg.lucide-cloud-upload:not(.animate-spin),
+svg.lucide-cloud-upload:not(.animate-spin):hover {
+  transform: translateY(-2.5px);
+}
+
+.group:hover .ui-icon[data-icon-effect="download"],
+button:hover .ui-icon[data-icon-effect="download"],
+a:hover .ui-icon[data-icon-effect="download"],
+.group:hover svg.lucide-download:not(.animate-spin),
+button:hover svg.lucide-download:not(.animate-spin),
+a:hover svg.lucide-download:not(.animate-spin),
+svg.lucide-download:not(.animate-spin):hover,
+.group:hover svg.lucide-file-down:not(.animate-spin),
+button:hover svg.lucide-file-down:not(.animate-spin),
+a:hover svg.lucide-file-down:not(.animate-spin),
+svg.lucide-file-down:not(.animate-spin):hover {
+  transform: translateY(2.5px);
+}
+
+.group:hover .ui-icon[data-icon-effect="spark"],
+button:hover .ui-icon[data-icon-effect="spark"],
+a:hover .ui-icon[data-icon-effect="spark"],
+.group:hover svg.lucide-sparkles:not(.animate-spin),
+button:hover svg.lucide-sparkles:not(.animate-spin),
+a:hover svg.lucide-sparkles:not(.animate-spin),
+svg.lucide-sparkles:not(.animate-spin):hover,
+.group:hover svg.lucide-wand-2:not(.animate-spin),
+button:hover svg.lucide-wand-2:not(.animate-spin),
+a:hover svg.lucide-wand-2:not(.animate-spin),
+svg.lucide-wand-2:not(.animate-spin):hover,
+.group:hover svg.lucide-flame:not(.animate-spin),
+button:hover svg.lucide-flame:not(.animate-spin),
+a:hover svg.lucide-flame:not(.animate-spin),
+svg.lucide-flame:not(.animate-spin):hover,
+.group:hover svg.lucide-zap:not(.animate-spin),
+button:hover svg.lucide-zap:not(.animate-spin),
+a:hover svg.lucide-zap:not(.animate-spin),
+svg.lucide-zap:not(.animate-spin):hover {
+  transform: scale(1.16) rotate(-8deg);
+}
+
+.group:hover .ui-icon[data-icon-effect="file"],
+button:hover .ui-icon[data-icon-effect="file"],
+a:hover .ui-icon[data-icon-effect="file"],
+.group:hover svg.lucide-file-text:not(.animate-spin),
+button:hover svg.lucide-file-text:not(.animate-spin),
+a:hover svg.lucide-file-text:not(.animate-spin),
+svg.lucide-file-text:not(.animate-spin):hover,
+.group:hover svg.lucide-file-code-2:not(.animate-spin),
+button:hover svg.lucide-file-code-2:not(.animate-spin),
+a:hover svg.lucide-file-code-2:not(.animate-spin),
+svg.lucide-file-code-2:not(.animate-spin):hover,
+.group:hover svg.lucide-file-code2:not(.animate-spin),
+button:hover svg.lucide-file-code2:not(.animate-spin),
+a:hover svg.lucide-file-code2:not(.animate-spin),
+svg.lucide-file-code2:not(.animate-spin):hover,
+.group:hover svg.lucide-code-2:not(.animate-spin),
+button:hover svg.lucide-code-2:not(.animate-spin),
+a:hover svg.lucide-code-2:not(.animate-spin),
+svg.lucide-code-2:not(.animate-spin):hover,
+.group:hover svg.lucide-save:not(.animate-spin),
+button:hover svg.lucide-save:not(.animate-spin),
+a:hover svg.lucide-save:not(.animate-spin),
+svg.lucide-save:not(.animate-spin):hover,
+.group:hover svg.lucide-pen-line:not(.animate-spin),
+button:hover svg.lucide-pen-line:not(.animate-spin),
+a:hover svg.lucide-pen-line:not(.animate-spin),
+svg.lucide-pen-line:not(.animate-spin):hover,
+.group:hover svg.lucide-pencil:not(.animate-spin),
+button:hover svg.lucide-pencil:not(.animate-spin),
+a:hover svg.lucide-pencil:not(.animate-spin),
+svg.lucide-pencil:not(.animate-spin):hover,
+.group:hover svg.lucide-layers:not(.animate-spin),
+button:hover svg.lucide-layers:not(.animate-spin),
+a:hover svg.lucide-layers:not(.animate-spin),
+svg.lucide-layers:not(.animate-spin):hover {
+  transform: scale(1.12) translateY(-1.5px) rotate(-4deg);
+}
+
+.group:hover .ui-icon[data-icon-effect="close"],
+button:hover .ui-icon[data-icon-effect="close"],
+a:hover .ui-icon[data-icon-effect="close"],
+.group:hover svg.lucide-x:not(.animate-spin),
+button:hover svg.lucide-x:not(.animate-spin),
+a:hover svg.lucide-x:not(.animate-spin),
+svg.lucide-x:not(.animate-spin):hover {
+  transform: rotate(90deg) scale(1.1);
+}
+
+.group:hover .ui-icon[data-icon-effect="logout"],
+button:hover .ui-icon[data-icon-effect="logout"],
+a:hover .ui-icon[data-icon-effect="logout"],
+.group:hover svg.lucide-log-out:not(.animate-spin),
+button:hover svg.lucide-log-out:not(.animate-spin),
+a:hover svg.lucide-log-out:not(.animate-spin),
+svg.lucide-log-out:not(.animate-spin):hover {
+  transform: translateX(3px);
+}
+
+.group:hover .ui-icon[data-icon-effect="wiggle"],
+button:hover .ui-icon[data-icon-effect="wiggle"],
+a:hover .ui-icon[data-icon-effect="wiggle"],
+.group:hover svg.lucide-trash-2:not(.animate-spin),
+button:hover svg.lucide-trash-2:not(.animate-spin),
+a:hover svg.lucide-trash-2:not(.animate-spin),
+svg.lucide-trash-2:not(.animate-spin):hover,
+.group:hover svg.lucide-trash2:not(.animate-spin),
+button:hover svg.lucide-trash2:not(.animate-spin),
+a:hover svg.lucide-trash2:not(.animate-spin),
+svg.lucide-trash2:not(.animate-spin):hover {
+  animation: icon-wiggle 420ms var(--ease-precision);
+}
+
+.group:hover .ui-icon[data-icon-effect="pulse"],
+button:hover .ui-icon[data-icon-effect="pulse"],
+a:hover .ui-icon[data-icon-effect="pulse"],
+.group:hover svg.lucide-triangle-alert:not(.animate-spin),
+button:hover svg.lucide-triangle-alert:not(.animate-spin),
+a:hover svg.lucide-triangle-alert:not(.animate-spin),
+svg.lucide-triangle-alert:not(.animate-spin):hover,
+.group:hover svg.lucide-circle-alert:not(.animate-spin),
+button:hover svg.lucide-circle-alert:not(.animate-spin),
+a:hover svg.lucide-circle-alert:not(.animate-spin),
+svg.lucide-circle-alert:not(.animate-spin):hover {
+  transform: scale(1.12);
+}
+
+.group:hover .ui-icon[data-icon-effect="external"],
+button:hover .ui-icon[data-icon-effect="external"],
+a:hover .ui-icon[data-icon-effect="external"],
+.group:hover svg.lucide-external-link:not(.animate-spin),
+button:hover svg.lucide-external-link:not(.animate-spin),
+a:hover svg.lucide-external-link:not(.animate-spin),
+svg.lucide-external-link:not(.animate-spin):hover,
+.group:hover svg.lucide-arrow-up-right:not(.animate-spin),
+button:hover svg.lucide-arrow-up-right:not(.animate-spin),
+a:hover svg.lucide-arrow-up-right:not(.animate-spin),
+svg.lucide-arrow-up-right:not(.animate-spin):hover,
+.group:hover svg.lucide-send:not(.animate-spin),
+button:hover svg.lucide-send:not(.animate-spin),
+a:hover svg.lucide-send:not(.animate-spin),
+svg.lucide-send:not(.animate-spin):hover {
+  transform: translate(2px, -2px);
+}
+
+.group:hover .ui-icon[data-icon-effect="pop"],
+button:hover .ui-icon[data-icon-effect="pop"],
+a:hover .ui-icon[data-icon-effect="pop"],
+.group:hover svg.lucide:not(.animate-spin):not(.ui-icon-framer svg):not(.lucide-arrow-right):not(.lucide-chevron-right):not(.lucide-arrow-left):not(.lucide-chevron-left):not(.lucide-chevron-down):not(.lucide-chevron-up):not(.lucide-arrow-up):not(.lucide-refresh-cw):not(.lucide-rotate-ccw):not(.lucide-upload):not(.lucide-cloud-upload):not(.lucide-download):not(.lucide-file-down):not(.lucide-sparkles):not(.lucide-wand-2):not(.lucide-flame):not(.lucide-zap):not(.lucide-file-text):not(.lucide-file-code-2):not(.lucide-file-code2):not(.lucide-code-2):not(.lucide-save):not(.lucide-pen-line):not(.lucide-pencil):not(.lucide-layers):not(.lucide-x):not(.lucide-log-out):not(.lucide-trash-2):not(.lucide-trash2):not(.lucide-triangle-alert):not(.lucide-circle-alert):not(.lucide-external-link):not(.lucide-arrow-up-right):not(.lucide-send),
+button:hover svg.lucide:not(.animate-spin):not(.lucide-arrow-right):not(.lucide-chevron-right):not(.lucide-arrow-left):not(.lucide-chevron-left):not(.lucide-chevron-down):not(.lucide-chevron-up):not(.lucide-arrow-up):not(.lucide-refresh-cw):not(.lucide-rotate-ccw):not(.lucide-upload):not(.lucide-cloud-upload):not(.lucide-download):not(.lucide-file-down):not(.lucide-sparkles):not(.lucide-wand-2):not(.lucide-flame):not(.lucide-zap):not(.lucide-file-text):not(.lucide-file-code-2):not(.lucide-file-code2):not(.lucide-code-2):not(.lucide-save):not(.lucide-pen-line):not(.lucide-pencil):not(.lucide-layers):not(.lucide-x):not(.lucide-log-out):not(.lucide-trash-2):not(.lucide-trash2):not(.lucide-triangle-alert):not(.lucide-circle-alert):not(.lucide-external-link):not(.lucide-arrow-up-right):not(.lucide-send),
+a:hover svg.lucide:not(.animate-spin):not(.lucide-arrow-right):not(.lucide-chevron-right):not(.lucide-arrow-left):not(.lucide-chevron-left):not(.lucide-chevron-down):not(.lucide-chevron-up):not(.lucide-arrow-up):not(.lucide-refresh-cw):not(.lucide-rotate-ccw):not(.lucide-upload):not(.lucide-cloud-upload):not(.lucide-download):not(.lucide-file-down):not(.lucide-sparkles):not(.lucide-wand-2):not(.lucide-flame):not(.lucide-zap):not(.lucide-file-text):not(.lucide-file-code-2):not(.lucide-file-code2):not(.lucide-code-2):not(.lucide-save):not(.lucide-pen-line):not(.lucide-pencil):not(.lucide-layers):not(.lucide-x):not(.lucide-log-out):not(.lucide-trash-2):not(.lucide-trash2):not(.lucide-triangle-alert):not(.lucide-circle-alert):not(.lucide-external-link):not(.lucide-arrow-up-right):not(.lucide-send),
+svg.lucide:not(.animate-spin):hover:not(.lucide-arrow-right):not(.lucide-chevron-right):not(.lucide-arrow-left):not(.lucide-chevron-left):not(.lucide-chevron-down):not(.lucide-chevron-up):not(.lucide-arrow-up):not(.lucide-refresh-cw):not(.lucide-rotate-ccw):not(.lucide-upload):not(.lucide-cloud-upload):not(.lucide-download):not(.lucide-file-down):not(.lucide-sparkles):not(.lucide-wand-2):not(.lucide-flame):not(.lucide-zap):not(.lucide-file-text):not(.lucide-file-code-2):not(.lucide-file-code2):not(.lucide-code-2):not(.lucide-save):not(.lucide-pen-line):not(.lucide-pencil):not(.lucide-layers):not(.lucide-x):not(.lucide-log-out):not(.lucide-trash-2):not(.lucide-trash2):not(.lucide-triangle-alert):not(.lucide-circle-alert):not(.lucide-external-link):not(.lucide-arrow-up-right):not(.lucide-send) {
+  transform: scale(1.15);
+}
+
+.ui-icon[data-icon-effect="nudge-right"]:hover {
+  transform: translateX(3px);
+}
+.ui-icon[data-icon-effect="nudge-left"]:hover {
+  transform: translateX(-3px);
+}
+.ui-icon[data-icon-effect="nudge-down"]:hover {
+  transform: translateY(2px);
+}
+.ui-icon[data-icon-effect="nudge-up"]:hover {
+  transform: translateY(-2.5px);
+}
+.ui-icon[data-icon-effect="spin"]:hover {
+  transform: rotate(180deg);
+}
+.ui-icon[data-icon-effect="upload"]:hover {
+  transform: translateY(-2.5px);
+}
+.ui-icon[data-icon-effect="download"]:hover {
+  transform: translateY(2.5px);
+}
+.ui-icon[data-icon-effect="spark"]:hover {
+  transform: scale(1.16) rotate(-8deg);
+}
+.ui-icon[data-icon-effect="file"]:hover {
+  transform: scale(1.12) translateY(-1.5px) rotate(-4deg);
+}
+.ui-icon[data-icon-effect="close"]:hover {
+  transform: rotate(90deg) scale(1.1);
+}
+.ui-icon[data-icon-effect="logout"]:hover {
+  transform: translateX(3px);
+}
+.ui-icon[data-icon-effect="wiggle"]:hover {
+  animation: icon-wiggle 420ms var(--ease-precision);
+}
+.ui-icon[data-icon-effect="pulse"]:hover {
+  transform: scale(1.12);
+}
+.ui-icon[data-icon-effect="external"]:hover {
+  transform: translate(2px, -2px);
+}
+.ui-icon[data-icon-effect="pop"]:hover {
+  transform: scale(1.15);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

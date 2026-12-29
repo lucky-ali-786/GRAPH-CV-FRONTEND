@@ -9,12 +9,14 @@ import {
   CheckCircle2,
   AlertTriangle,
   ArrowRight,
+  FileCode2,
   Link2,
   Loader2,
 } from 'lucide-react';
 import { toolsApi } from '../services/api';
 import { useJobQueue } from '../context/JobQueueContext';
 import { useToast } from '../components/ui/ToastProvider';
+import AnimatedIcon from '../components/ui/AnimatedIcon';
 import ResumePicker from '../components/ui/ResumePicker';
 import ResumeProcessingStage from '../components/ui/ResumeProcessingStage';
 import { AtsResultSkeleton } from '../components/ui/Skeleton';
@@ -118,6 +120,8 @@ export function AtsReportView({ result, resumeId }) {
       : 'bg-amber-500/15 border-amber-500/30 text-amber-400';
 
   const enhancerHref = `/enhance?mode=jd-tailored${resumeId ? `&resumeId=${encodeURIComponent(resumeId)}` : ''}`;
+  const latexHref = resumeId ? `/latex?resumeId=${encodeURIComponent(resumeId)}` : '/latex';
+  const handoffState = resumeId ? { resumeId } : undefined;
 
   return (
     <div className="flex flex-col gap-5">
@@ -349,13 +353,35 @@ export function AtsReportView({ result, resumeId }) {
           </div>
         )}
 
-        <div className="pt-2 flex justify-end">
+        <div className="pt-2 flex flex-wrap items-center justify-end gap-3">
+          <Link
+            to={latexHref}
+            state={handoffState}
+            className="group h-11 px-5 rounded-full bg-[#111614] border border-[#3ECF8E]/40 text-[#EDEDED] hover:bg-[#18201D] hover:border-[#3ECF8E] text-xs font-medium inline-flex items-center gap-2 transition-colors"
+          >
+            <AnimatedIcon
+              icon={FileCode2}
+              effect="file"
+              size={15}
+              strokeWidth={1.75}
+              className="text-[#3ECF8E]"
+            />
+            <span>Fix these in LaTeX Studio</span>
+            <AnimatedIcon
+              icon={ArrowRight}
+              effect="nudge-right"
+              size={14}
+              strokeWidth={1.85}
+              className="text-[#3ECF8E]"
+            />
+          </Link>
           <Link
             to={enhancerHref}
-            className="h-10 px-5 rounded-xl bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-xs font-semibold inline-flex items-center gap-2 transition-colors"
+            state={handoffState}
+            className="group h-11 px-5 rounded-full bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-xs font-semibold inline-flex items-center gap-2 transition-colors"
           >
             <span>Fix Missing Skills in JD Enhancer</span>
-            <ArrowRight size={14} strokeWidth={1.85} />
+            <AnimatedIcon icon={ArrowRight} effect="nudge-right" size={14} strokeWidth={1.85} />
           </Link>
         </div>
       </div>

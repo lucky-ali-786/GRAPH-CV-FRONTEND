@@ -303,3 +303,12 @@ export const toolsApi = {
     return apiClient.get('/uploads/active/jobs');
   },
 };
+
+export const ossApi = {
+  getRecommendedIssues() {
+    return apiClient.get('/oss/issues');
+  },
+  loadMoreIssues() {
+    return apiClient.post('/oss/issues/more');
+  },
+};

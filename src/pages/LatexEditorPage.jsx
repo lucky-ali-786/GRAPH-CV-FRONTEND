@@ -226,7 +226,10 @@ export default function LatexEditorPage() {
 
   const [resumes, setResumes] = useState([]);
   const [resumesLoading, setResumesLoading] = useState(true);
-  const [selectedResumeId, setSelectedResumeId] = useState(() => searchParams.get('resumeId') || '');
+  const [selectedResumeId, setSelectedResumeId] = useState(
+    () => searchParams.get('resumeId') || location.state?.resumeId || ''
+  );
+  const prevRequestedIdRef = useRef(searchParams.get('resumeId') || location.state?.resumeId || '');
 
   const [code, setCode] = useState('');
   const [savedCode, setSavedCode] = useState('');
@@ -475,7 +478,18 @@ export default function LatexEditorPage() {
   }, []);
 
   useEffect(() => {
+    const requestedId = searchParams.get('resumeId') || location.state?.resumeId || '';
+    if (!requestedId || requestedId === prevRequestedIdRef.current) return;
+    if (resumes.length === 0) return;
+    if (resumes.some((r) => normalizeResumeId(r) === requestedId)) {
+      prevRequestedIdRef.current = requestedId;
+      setSelectedResumeId(requestedId);
+    }
+  }, [searchParams, location.state, resumes]);
+
+  useEffect(() => {
     if (!selectedResumeId) return;
+    prevRequestedIdRef.current = selectedResumeId;
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set('resumeId', selectedResumeId);

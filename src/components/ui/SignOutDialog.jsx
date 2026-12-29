@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { LogOut, Loader2 } from 'lucide-react';
+import AnimatedIcon from './AnimatedIcon';
 
 export default function SignOutDialog({
   isOpen,
@@ -55,8 +56,8 @@ export default function SignOutDialog({
             className="bg-[#111614] border border-white/[0.1] rounded-2xl p-6 shadow-2xl max-w-md w-full flex flex-col gap-5"
           >
             <div className="flex items-start gap-4">
-              <div className="w-11 h-11 rounded-xl bg-rose-500/12 border border-rose-500/25 flex items-center justify-center shrink-0">
-                <LogOut size={19} strokeWidth={1.75} className="text-rose-400" />
+              <div className="group w-11 h-11 rounded-xl bg-rose-500/12 border border-rose-500/25 flex items-center justify-center shrink-0">
+                <AnimatedIcon icon={LogOut} effect="logout" size={19} strokeWidth={1.75} className="text-rose-400" />
               </div>
               <div className="flex flex-col gap-1.5 min-w-0">
                 <h2
@@ -87,7 +88,7 @@ export default function SignOutDialog({
                 type="button"
                 disabled={isLoading}
                 onClick={onConfirm}
-                className="h-10 px-4 rounded-xl bg-[#F43F5E] hover:bg-[#E11D48] text-sm font-semibold text-white inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 transition-colors duration-150"
+                className="group h-10 px-4 rounded-xl bg-[#F43F5E] hover:bg-[#E11D48] text-sm font-semibold text-white inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 transition-colors duration-150"
               >
                 {isLoading ? (
                   <>
@@ -96,7 +97,7 @@ export default function SignOutDialog({
                   </>
                 ) : (
                   <>
-                    <LogOut size={14} strokeWidth={1.85} />
+                    <AnimatedIcon icon={LogOut} effect="logout" size={14} strokeWidth={1.85} />
                     <span>Sign Out</span>
                   </>
                 )}

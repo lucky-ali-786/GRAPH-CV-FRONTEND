@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Check,
   AlertCircle,
@@ -10,7 +11,12 @@ import {
   Download,
   FileText,
   FileCode2,
+  GitPullRequest,
+  ArrowRight,
+  ChevronRight,
+  Star,
 } from 'lucide-react';
+import AnimatedIcon from '../ui/AnimatedIcon';
 
 const VAULT_CHIPS = ['Python', 'React', 'SQL', 'CI/CD'];
 
@@ -48,6 +54,32 @@ const FLOW_NODES = [
   { id: 'score', label: 'Score', icon: ScanSearch },
   { id: 'enhance', label: 'Enhance', icon: Sparkles },
   { id: 'pdf', label: 'PDF', icon: Download },
+];
+
+const OSS_FEATURE_PILLS = ['Skill-matched', 'Unassigned & active', '12 fresh / day'];
+
+const OSS_CASCADE_ITEMS = [
+  {
+    id: 'oss-cascade-0',
+    skill: 'TypeScript',
+    repo: 'vercel/next.js',
+    stars: '128k',
+    title: 'Fix route prefetch header mismatch on nested layouts',
+  },
+  {
+    id: 'oss-cascade-1',
+    skill: 'Python',
+    repo: 'langchain-ai/langgraph',
+    stars: '14.2k',
+    title: 'Add checkpoint timeout guard for streaming subgraphs',
+  },
+  {
+    id: 'oss-cascade-2',
+    skill: 'Go',
+    repo: 'gin-gonic/gin',
+    stars: '81.4k',
+    title: 'Avoid redundant slice allocation in context param parser',
+  },
 ];
 
 function nodeBadgeClass(tone, active) {
@@ -671,6 +703,373 @@ function FlowCard({ prefersReduced }) {
   );
 }
 
+function OpenSourceBentoCard({ prefersReduced }) {
+  const navigate = useNavigate();
+  const timersRef = useRef([]);
+  const hoveredRef = useRef(false);
+
+  const [isHovered, setIsHovered] = useState(false);
+  const [firingIndex, setFiringIndex] = useState(null);
+  const [matchedCount, setMatchedCount] = useState(0);
+  const [impactPulse, setImpactPulse] = useState(0);
+  const [isImpacting, setIsImpacting] = useState(false);
+  const [cycleId, setCycleId] = useState(0);
+
+  const clearTimers = useCallback(() => {
+    timersRef.current.forEach((timerId) => clearTimeout(timerId));
+    timersRef.current = [];
+  }, []);
+
+  const schedule = useCallback((fn, delay) => {
+    const timerId = setTimeout(() => {
+      if (!hoveredRef.current) return;
+      fn();
+    }, delay);
+    timersRef.current.push(timerId);
+  }, []);
+
+  const runFullCascade = useCallback(() => {
+    clearTimers();
+    if (!hoveredRef.current) return;
+
+    const launchTimes = [60, 760, 1460];
+    const impactTimes = [480, 1180, 1880];
+
+    launchTimes.forEach((launchAt, index) => {
+      schedule(() => {
+        setFiringIndex(index);
+      }, launchAt);
+
+      schedule(() => {
+        setFiringIndex(null);
+        setMatchedCount(index + 1);
+        setImpactPulse((prev) => prev + 1);
+        setIsImpacting(true);
+      }, impactTimes[index]);
+
+      schedule(() => {
+        setIsImpacting(false);
+      }, impactTimes[index] + 240);
+    });
+
+    schedule(() => {
+      setCycleId((prev) => prev + 1);
+      setMatchedCount(0);
+      setFiringIndex(null);
+      setIsImpacting(false);
+      runFullCascade();
+    }, 4080);
+  }, [clearTimers, schedule]);
+
+  useEffect(() => {
+    return () => {
+      hoveredRef.current = false;
+      clearTimers();
+    };
+  }, [clearTimers]);
+
+  const handleCardEnter = () => {
+    hoveredRef.current = true;
+    clearTimers();
+    setIsHovered(true);
+    setFiringIndex(null);
+    setCycleId((prev) => prev + 1);
+
+    if (prefersReduced) {
+      setMatchedCount(OSS_CASCADE_ITEMS.length);
+      return;
+    }
+
+    setMatchedCount(0);
+    runFullCascade();
+  };
+
+  const handleCardLeave = () => {
+    hoveredRef.current = false;
+    clearTimers();
+    setIsHovered(false);
+    setFiringIndex(null);
+    setMatchedCount(0);
+    setIsImpacting(false);
+  };
+
+  const hasImpact = impactPulse > 0 && isHovered && !prefersReduced;
+  const firingSkill = firingIndex !== null ? OSS_CASCADE_ITEMS[firingIndex]?.skill : null;
+
+  return (
+    <motion.div
+      initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+    >
+      <div
+        onMouseEnter={handleCardEnter}
+        onMouseLeave={handleCardLeave}
+        onClick={() => navigate('/open-source')}
+        className="group cursor-pointer rounded-2xl bg-[#111614] border border-white/[0.08] hover:border-[#3ECF8E]/35 hover:bg-[#141A18] p-5 sm:p-6 transition-colors duration-200 focus-within:border-[#3ECF8E]/45"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-center">
+          <div className="lg:col-span-5 flex flex-col items-start min-w-0">
+            <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#3ECF8E]">
+              OPEN-SOURCE MATCHER
+            </span>
+            <h3 className="mt-1.5 font-sans text-lg sm:text-xl font-semibold tracking-[-0.02em] text-[#EDEDED]">
+              Contribute to real repositories
+            </h3>
+            <p className="mt-2 font-sans text-sm text-[#8E9994] leading-relaxed">
+              Turn your extracted resume skills into active, unassigned public GitHub issues — curated fresh daily without OAuth or noise.
+            </p>
+
+            <div className="flex flex-wrap gap-2 mt-3.5">
+              {OSS_FEATURE_PILLS.map((pill) => (
+                <span
+                  key={pill}
+                  className="bg-[#070A09] border border-white/[0.08] text-[11px] font-mono text-[#8E9994] px-2.5 py-1 rounded-md whitespace-nowrap"
+                >
+                  {pill}
+                </span>
+              ))}
+            </div>
+
+            <Link
+              to="/open-source"
+              onClick={(event) => event.stopPropagation()}
+              className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-[#3ECF8E] hover:text-[#4AD99A] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]/60 rounded-sm"
+            >
+              <AnimatedIcon icon={GitPullRequest} effect="pulse" size={15} strokeWidth={1.65} />
+              <span>Explore Open Source</span>
+              <AnimatedIcon icon={ArrowRight} effect="nudge-right" size={15} strokeWidth={1.65} />
+            </Link>
+          </div>
+
+          <div className="lg:col-span-7 pointer-events-none select-none rounded-xl bg-[#070A09] border border-white/[0.06] p-4 relative overflow-hidden min-w-0">
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
+              <span className="font-mono text-[11px] text-[#8E9994] truncate">
+                Matched from your resume
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-[#111614] border border-[#3ECF8E]/25 font-mono text-[10.5px] font-medium text-[#3ECF8E] tabular-nums shrink-0">
+                {isHovered ? `${matchedCount} / 3 matched` : '4 / 12 today'}
+              </span>
+            </div>
+
+            <div className="relative grid grid-cols-1 sm:grid-cols-[142px_48px_1fr] items-center gap-3 sm:gap-0 mt-3">
+              <div className="bg-[#111614] border border-white/[0.08] rounded-xl p-3 h-[224px] flex flex-col justify-between relative z-10">
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <FileText size={14} strokeWidth={1.65} className="text-[#3ECF8E] shrink-0" />
+                    <span className="font-mono text-[10px] tracking-[0.1em] text-[#8E9994]">
+                      RESUME
+                    </span>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="h-1.5 w-4/5 rounded-full bg-white/[0.08]" />
+                    <div className="h-1.5 w-3/5 rounded-full bg-white/[0.05]" />
+                  </div>
+                </div>
+
+                <div className="flex flex-col">
+                  <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[#5C6963] mb-1.5">
+                    SKILLS
+                  </span>
+
+                  <div className="flex flex-col gap-2">
+                    {OSS_CASCADE_ITEMS.map((item, idx) => {
+                      const isFiring = isHovered && firingIndex === idx;
+                      const isDone = isHovered && idx < matchedCount;
+                      return (
+                        <motion.div
+                          key={item.id}
+                          animate={{
+                            scale: isFiring && !prefersReduced ? 1.04 : 1,
+                          }}
+                          transition={
+                            prefersReduced
+                              ? { duration: 0.1 }
+                              : { type: 'spring', stiffness: 420, damping: 24 }
+                          }
+                          className={`font-mono text-[11px] px-2.5 py-1.5 rounded-md border flex items-center justify-between gap-1.5 transition-colors duration-200 ${
+                            isFiring
+                              ? 'bg-[#3ECF8E]/15 border-[#3ECF8E]/70 text-[#3ECF8E] shadow-[0_0_16px_-4px_rgba(62,207,142,0.5)]'
+                              : isDone
+                                ? 'bg-[#0A0D0C] border-[#3ECF8E]/30 text-[#EDEDED]'
+                                : 'bg-[#0A0D0C] border-white/[0.08] text-[#8E9994]'
+                          }`}
+                        >
+                          <span className="truncate">{item.skill}</span>
+                          {isFiring ? (
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#3ECF8E] shrink-0 shadow-[0_0_8px_rgba(62,207,142,0.9)]" />
+                          ) : isDone ? (
+                            <Check size={12} strokeWidth={1.85} className="text-[#3ECF8E] shrink-0" />
+                          ) : (
+                            <span className="w-1.5 h-1.5 rounded-full bg-white/[0.12] shrink-0" />
+                          )}
+                        </motion.div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="hidden sm:flex items-center justify-center relative h-[224px] z-20">
+                <div className="w-full border-t border-dashed border-white/[0.12]" />
+                <span
+                  aria-hidden="true"
+                  className={`absolute z-0 flex items-center justify-center w-5 h-5 rounded-full bg-[#070A09] border transition-[color,border-color,opacity] duration-150 ${
+                    firingSkill
+                      ? 'border-[#3ECF8E]/60 text-[#3ECF8E] opacity-0'
+                      : 'border-white/[0.1] text-[#5C6963] opacity-100'
+                  }`}
+                >
+                  <ChevronRight size={13} strokeWidth={1.65} />
+                </span>
+
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-40">
+                  <AnimatePresence>
+                    {firingSkill && !prefersReduced && (
+                      <motion.span
+                        key={`${cycleId}-${firingIndex}`}
+                        initial={{ x: -36, scale: 0.88, opacity: 0 }}
+                        animate={{
+                          x: [-36, 0, 24, 54],
+                          scale: [0.88, 1.05, 1.0, 0.78],
+                          opacity: [0, 1, 1, 0],
+                        }}
+                        exit={{ opacity: 0 }}
+                        transition={{
+                          duration: 0.42,
+                          times: [0, 0.12, 0.85, 1],
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
+                        className="bg-[#3ECF8E] text-[#06130E] font-mono text-[11px] font-semibold px-2.5 py-1 rounded-full shadow-[0_0_24px_rgba(62,207,142,0.85)] whitespace-nowrap"
+                      >
+                        {firingSkill}
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </div>
+              </div>
+
+              <motion.div
+                initial={false}
+                animate={
+                  isImpacting && !prefersReduced
+                    ? {
+                        x: [0, 3.5, -1, 0],
+                        borderColor: 'rgba(62,207,142,0.75)',
+                        boxShadow: '0 0 22px -6px rgba(62,207,142,0.45)',
+                      }
+                    : {
+                        x: 0,
+                        borderColor: isHovered
+                          ? 'rgba(62,207,142,0.30)'
+                          : 'rgba(255,255,255,0.08)',
+                        boxShadow: '0 0 0px 0px rgba(62,207,142,0)',
+                      }
+                }
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                className="relative h-[224px] rounded-xl bg-[#0D1210] border border-white/[0.08] p-3 flex flex-col overflow-hidden z-10 min-w-0"
+              >
+                <AnimatePresence>
+                  {hasImpact && (
+                    <motion.span
+                      key={`ripple-${impactPulse}`}
+                      aria-hidden="true"
+                      initial={{ scale: 0.2, opacity: 0.75 }}
+                      animate={{ scale: 2.5, opacity: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.38, ease: 'easeOut' }}
+                      className="pointer-events-none absolute -left-3 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-[#3ECF8E]/35"
+                    />
+                  )}
+                </AnimatePresence>
+
+                <div className="relative z-10 flex items-center justify-between gap-2 mb-2 shrink-0">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#5C6963]">
+                    MATCHED ISSUES
+                  </span>
+                  {!isHovered ? (
+                    <span className="font-mono text-[10px] text-[#5C6963] tabular-nums">
+                      Hover to match
+                    </span>
+                  ) : matchedCount < OSS_CASCADE_ITEMS.length ? (
+                    <span className="font-mono text-[10px] text-[#3ECF8E] tabular-nums">
+                      Matching {matchedCount}/3...
+                    </span>
+                  ) : (
+                    <span className="font-mono text-[10px] text-[#3ECF8E] tabular-nums inline-flex items-center gap-1">
+                      <Check size={10} strokeWidth={2.2} />
+                      <span>3/3 matched</span>
+                    </span>
+                  )}
+                </div>
+
+                <div className="relative z-10 flex-1 flex flex-col gap-1.5 min-w-0">
+                  {OSS_CASCADE_ITEMS.map((item, idx) => {
+                    const showResting = !isHovered;
+                    const showMatched = isHovered && idx < matchedCount;
+
+                    if (isHovered && !showMatched) {
+                      return (
+                        <div
+                          key={`${cycleId}-empty-${item.id}`}
+                          aria-hidden="true"
+                          className="h-[54px] rounded-lg border border-dashed border-white/[0.11] bg-[#0A0D0C]/45"
+                        />
+                      );
+                    }
+
+                    return (
+                      <motion.div
+                        key={showMatched ? `${cycleId}-filled-${item.id}` : `rest-${item.id}`}
+                        initial={
+                          showMatched && !prefersReduced
+                            ? { opacity: 0, x: -16, scale: 0.95 }
+                            : false
+                        }
+                        animate={{ opacity: showResting ? 0.72 : 1, x: 0, scale: 1 }}
+                        transition={
+                          showMatched && !prefersReduced
+                            ? { type: 'spring', stiffness: 420, damping: 26 }
+                            : { duration: 0.2 }
+                        }
+                        className={`h-[54px] rounded-lg px-2.5 py-2 flex flex-col justify-center border min-w-0 ${
+                          showMatched
+                            ? 'bg-[#111614] border-[#3ECF8E]/35'
+                            : 'bg-[#111614]/75 border-white/[0.06]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0 font-mono text-[10px]">
+                            <span className="text-[#8E9994] truncate">{item.repo}</span>
+                            <span className="text-[#5C6963]" aria-hidden="true">·</span>
+                            <span className="text-[#3ECF8E] shrink-0">{item.skill}</span>
+                          </div>
+                          <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#8E9994] tabular-nums shrink-0">
+                            <Star
+                              size={10}
+                              strokeWidth={1.65}
+                              className={showMatched ? 'text-[#F59E0B]' : 'text-[#5C6963]'}
+                            />
+                            <span>{item.stars}</span>
+                          </span>
+                        </div>
+                        <p className="font-sans text-[11.5px] font-medium text-[#EDEDED] truncate mt-0.5">
+                          {item.title}
+                        </p>
+                      </motion.div>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
 export default function FeatureBentoGrid() {
   const prefersReduced = useReducedMotion();
 
@@ -701,6 +1100,8 @@ export default function FeatureBentoGrid() {
             <FlowCard prefersReduced={prefersReduced} />
           </div>
         </div>
+
+        <OpenSourceBentoCard prefersReduced={prefersReduced} />
       </div>
     </section>
   );

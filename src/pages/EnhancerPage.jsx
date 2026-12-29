@@ -8,6 +8,7 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
+  FileCode2,
   CheckCircle2,
   Loader2,
   RefreshCw,
@@ -15,6 +16,7 @@ import {
 import { toolsApi } from '../services/api';
 import { useJobQueue } from '../context/JobQueueContext';
 import { useToast } from '../components/ui/ToastProvider';
+import AnimatedIcon from '../components/ui/AnimatedIcon';
 import {
   parseBoldSegments,
   formatJobErrorMessage,
@@ -78,6 +80,7 @@ export function EnhancerReportView({ result, mode = 'normal', resumeId }) {
   const achList = Array.isArray(result.achievement_upgrades) ? result.achievement_upgrades : [];
 
   const latexHref = resumeId ? `/latex?resumeId=${encodeURIComponent(resumeId)}` : '/latex';
+  const handoffState = resumeId ? { resumeId } : undefined;
 
   return (
     <div className="flex flex-col gap-5">
@@ -115,10 +118,12 @@ export function EnhancerReportView({ result, mode = 'normal', resumeId }) {
             </div>
             <Link
               to={latexHref}
-              className="h-9 px-4 rounded-xl bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-xs font-semibold inline-flex items-center gap-2 transition-colors"
+              state={handoffState}
+              className="group h-10 px-4 rounded-full bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-xs font-semibold inline-flex items-center gap-2 transition-colors"
             >
-              <span>Open in LaTeX Studio</span>
-              <ArrowRight size={13} strokeWidth={1.85} />
+              <AnimatedIcon icon={FileCode2} effect="file" size={14} strokeWidth={1.85} />
+              <span>Fix these in LaTeX Studio</span>
+              <AnimatedIcon icon={ArrowRight} effect="nudge-right" size={13} strokeWidth={1.85} />
             </Link>
           </div>
 
@@ -278,6 +283,33 @@ export function EnhancerReportView({ result, mode = 'normal', resumeId }) {
           <p className="text-sm text-[#8E9994] leading-relaxed">{result.general_ats_advice}</p>
         </div>
       )}
+
+      <div className="glass-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-[#8E9994]">
+          Ready to apply your upgraded bullets directly into your resume?
+        </p>
+        <Link
+          to={latexHref}
+          state={handoffState}
+          className="group h-11 px-5 rounded-full bg-[#111614] border border-[#3ECF8E]/40 text-[#EDEDED] hover:bg-[#18201D] hover:border-[#3ECF8E] text-xs font-medium inline-flex items-center gap-2 transition-colors"
+        >
+          <AnimatedIcon
+            icon={FileCode2}
+            effect="file"
+            size={15}
+            strokeWidth={1.75}
+            className="text-[#3ECF8E]"
+          />
+          <span>Fix these in LaTeX Studio</span>
+          <AnimatedIcon
+            icon={ArrowRight}
+            effect="nudge-right"
+            size={14}
+            strokeWidth={1.85}
+            className="text-[#3ECF8E]"
+          />
+        </Link>
+      </div>
     </div>
   );
 }

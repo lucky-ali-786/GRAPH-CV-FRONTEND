@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUp, ArrowUpRight } from 'lucide-react';
 import GraphCVLogo from '../brand/GraphCVLogo';
 import TextHoverEffect from '../ui/TextHoverEffect';
+import AnimatedIcon from '../ui/AnimatedIcon';
 
 const WORKSPACE_LINKS = [
   { label: 'Profile & Vault', to: '/profile' },
@@ -93,10 +94,10 @@ export default function Footer() {
                   href="https://github.com/lucky-ali-786"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[#8E9994] hover:text-[#EDEDED] transition-colors duration-150"
+                  className="group inline-flex items-center gap-1 text-[#8E9994] hover:text-[#EDEDED] transition-colors duration-150"
                 >
                   <span>GitHub</span>
-                  <ArrowUpRight size={12} strokeWidth={1.65} className="opacity-70" />
+                  <AnimatedIcon icon={ArrowUpRight} effect="external" size={12} strokeWidth={1.65} className="opacity-70" />
                 </a>
               </li>
               <li>
@@ -104,10 +105,10 @@ export default function Footer() {
                   href="https://linkedin.com/in/lucky-ali-82b499331"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[#8E9994] hover:text-[#EDEDED] transition-colors duration-150"
+                  className="group inline-flex items-center gap-1 text-[#8E9994] hover:text-[#EDEDED] transition-colors duration-150"
                 >
                   <span>LinkedIn</span>
-                  <ArrowUpRight size={12} strokeWidth={1.65} className="opacity-70" />
+                  <AnimatedIcon icon={ArrowUpRight} effect="external" size={12} strokeWidth={1.65} className="opacity-70" />
                 </a>
               </li>
               <li>
@@ -137,10 +138,10 @@ export default function Footer() {
             <button
               type="button"
               onClick={scrollToTop}
-              className="inline-flex items-center gap-1.5 hover:text-[#EDEDED] transition-colors duration-150 cursor-pointer"
+              className="group inline-flex items-center gap-1.5 hover:text-[#EDEDED] transition-colors duration-150 cursor-pointer"
             >
               <span>Back to top</span>
-              <ArrowUp size={12} strokeWidth={1.65} />
+              <AnimatedIcon icon={ArrowUp} effect="nudge-up" size={12} strokeWidth={1.65} />
             </button>
           </div>
         </div>
