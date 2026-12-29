@@ -141,3 +141,59 @@ export function getSkillCount(resume) {
   if (typeof resume?.skillsCount === 'number') return resume.skillsCount;
   return 0;
 }
+
+const RAW_INTERNAL_NOISE = /\b(bullmq|langgraph|redis|mongodb|express|aborterror|attempt\s+\d+\s*\/\s*\d+|this operation was aborted|socket hang up|econnaborted|etimedout)\b/i;
+
+export function isRetrySignal(rawStatus, rawMessage = '') {
+  const status = String(rawStatus || '').toUpperCase();
+  const text = String(rawMessage || '').toLowerCase();
+  return (
+    status === 'RETRYING' ||
+    status === 'RETRY' ||
+    text.includes('retrying') ||
+    /attempt\s+\d+\s*\/\s*\d+/.test(text) ||
+    text.includes('aborted')
+  );
+}
+
+export function sanitizeStageMessage(rawMessage, fallback = '') {
+  const text = String(rawMessage || '').trim();
+  if (!text) return fallback;
+  if (isRetrySignal('', text)) {
+    return 'Still working on your resume — finalizing details...';
+  }
+  if (RAW_INTERNAL_NOISE.test(text)) {
+    return fallback || 'Working on your resume...';
+  }
+  return text;
+}
+
+export function formatJobErrorMessage(rawError, type = '') {
+  const text = String(rawError || '').trim();
+  const lower = text.toLowerCase();
+  const isEnhancer = String(type || '').toLowerCase().includes('enhance');
+  const isTimeoutOrAbort =
+    !text ||
+    lower.includes('abort') ||
+    lower.includes('timeout') ||
+    lower.includes('timed out') ||
+    lower.includes('econnaborted') ||
+    lower.includes('etimedout') ||
+    lower.includes('network error') ||
+    lower.includes('socket hang up') ||
+    lower.includes('failed to fetch');
+
+  if (isTimeoutOrAbort) {
+    return isEnhancer
+      ? 'This enhancement took longer than expected. Your resume is saved — click retry to run it again.'
+      : 'This request took longer than expected. Please try again.';
+  }
+
+  if (RAW_INTERNAL_NOISE.test(text)) {
+    return isEnhancer
+      ? 'This enhancement took longer than expected. Your resume is saved — click retry to run it again.'
+      : 'Something interrupted processing. Please try again.';
+  }
+
+  return text;
+}

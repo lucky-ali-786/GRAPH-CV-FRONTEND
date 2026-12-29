@@ -12,12 +12,20 @@ import {
 } from 'lucide-react';
 import { toolsApi } from '../services/api';
 import { useJobStream } from '../hooks/useJobStream';
+import { useJobQueue } from '../context/JobQueueContext';
 import { useToast } from '../components/ui/ToastProvider';
 import {
   getHistoryBadge,
   getHistoryMetric,
   formatRelativeTime,
 } from '../lib/formatters';
+import {
+  isTerminalFailure,
+  isTerminalStatus,
+  isTerminalSuccess,
+  normalizeStatus,
+  toCanonicalJobStatus,
+} from '../lib/jobStatus';
 import SegmentedControl from '../components/ui/SegmentedControl';
 import LiveAgentPipeline from '../components/ui/LiveAgentPipeline';
 import { HistoryListSkeleton } from '../components/ui/Skeleton';
@@ -35,16 +43,18 @@ const FILTER_OPTIONS = [
 const PAGE_LIMIT = 12;
 
 function getStatusPillClass(status) {
-  const normalized = String(status || '').toUpperCase();
-  if (normalized === 'COMPLETED') return 'bg-[#3ECF8E]/12 border-[#3ECF8E]/30 text-[#3ECF8E]';
-  if (normalized === 'ACTIVE' || normalized === 'RUNNING') return 'bg-amber-500/15 border-amber-500/30 text-amber-400';
-  if (normalized === 'FAILED') return 'bg-rose-500/15 border-rose-500/30 text-rose-400';
+  if (isTerminalSuccess(status)) return 'bg-[#3ECF8E]/12 border-[#3ECF8E]/30 text-[#3ECF8E]';
+  const normalized = normalizeStatus(status);
+  if (normalized === 'active' || normalized === 'running' || normalized === 'processing') {
+    return 'bg-amber-500/15 border-amber-500/30 text-amber-400';
+  }
+  if (isTerminalFailure(status)) return 'bg-rose-500/15 border-rose-500/30 text-rose-400';
   return 'bg-white/[0.04] border-white/[0.08] text-[#8E9994]';
 }
 
 function JobDetailDrawer({ job, onClose, onJobUpdated }) {
-  const initialStatus = String(job?.status || '').toUpperCase();
-  const isInFlight = Boolean(job && initialStatus !== 'COMPLETED' && initialStatus !== 'FAILED');
+  const initialStatus = toCanonicalJobStatus(job?.status);
+  const isInFlight = Boolean(job && !isTerminalStatus(initialStatus));
   const activeJobId = isInFlight ? job?.jobId || job?._id || job?.id : null;
 
   const stream = useJobStream(activeJobId, {
@@ -126,7 +136,7 @@ function JobDetailDrawer({ job, onClose, onJobUpdated }) {
         </div>
 
         <div className="flex-1 overflow-y-auto p-6">
-          {resolvedStatus !== 'COMPLETED' && resolvedStatus !== 'FAILED' ? (
+          {!isTerminalStatus(resolvedStatus) ? (
             <div className="flex flex-col gap-4">
               <LiveAgentPipeline
                 title="Live Run Progress"
@@ -140,7 +150,7 @@ function JobDetailDrawer({ job, onClose, onJobUpdated }) {
                 Live progress attached. This report will render automatically when complete.
               </div>
             </div>
-          ) : resolvedStatus === 'FAILED' ? (
+          ) : isTerminalFailure(resolvedStatus) ? (
             <div className="glass-card rounded-2xl p-6 border-rose-500/30 flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" strokeWidth={1.65} />
               <div>
@@ -172,6 +182,7 @@ function JobDetailDrawer({ job, onClose, onJobUpdated }) {
 
 export default function HistoryPage() {
   const { toast } = useToast();
+  const { reconcileJobs } = useJobQueue();
 
   const [filter, setFilter] = useState('all');
   const [page, setPage] = useState(1);
@@ -195,6 +206,7 @@ export default function HistoryPage() {
         ? data
         : data?.items || data?.jobs || data?.history || [];
       setItems(list);
+      reconcileJobs(list);
       const pagination = data?.pagination || {};
       const resolvedTotal = Number(pagination.total ?? data?.total ?? list.length);
       const resolvedPages = Number(
@@ -209,7 +221,7 @@ export default function HistoryPage() {
     } finally {
       setLoading(false);
     }
-  }, [filter, page, toast]);
+  }, [filter, page, toast, reconcileJobs]);
 
   useEffect(() => {
     loadHistory();
@@ -220,19 +232,25 @@ export default function HistoryPage() {
     setPage(1);
   };
 
-  const handleJobUpdated = useCallback((updated) => {
-    const id = updated?.jobId || updated?._id || updated?.id;
-    setSelectedJob((prev) => {
-      const prevId = prev?.jobId || prev?._id || prev?.id;
-      return prevId === id ? updated : prev;
-    });
-    setItems((prev) =>
-      prev.map((row) => {
-        const rowId = row?.jobId || row?._id || row?.id;
-        return rowId === id ? updated : row;
-      })
-    );
-  }, []);
+  const handleJobUpdated = useCallback(
+    (updated) => {
+      const id = updated?.jobId || updated?._id || updated?.id;
+      setSelectedJob((prev) => {
+        const prevId = prev?.jobId || prev?._id || prev?.id;
+        return prevId === id ? updated : prev;
+      });
+      setItems((prev) =>
+        prev.map((row) => {
+          const rowId = row?.jobId || row?._id || row?.id;
+          return rowId === id ? updated : row;
+        })
+      );
+      if (isTerminalStatus(updated?.status)) {
+        reconcileJobs([updated]);
+      }
+    },
+    [reconcileJobs]
+  );
 
   return (
     <div className="flex flex-col gap-6 max-w-5xl mx-auto">
@@ -282,7 +300,7 @@ export default function HistoryPage() {
             const id = job.jobId || job._id || job.id;
             const badge = getHistoryBadge(job);
             const metric = getHistoryMetric(job);
-            const status = String(job.status || 'COMPLETED').toUpperCase();
+            const status = toCanonicalJobStatus(job.status) || 'COMPLETED';
             const thumb = job.inputMeta?.resumeThumbnail || job.inputMeta?.resumeImageUrl || '';
             const resumeName = job.inputMeta?.resumeName || job.resumeName || 'Untitled Resume';
 

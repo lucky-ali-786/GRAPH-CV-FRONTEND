@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { JobQueueProvider } from './context/JobQueueContext';
+import { JobQueueProvider, useJobQueue } from './context/JobQueueContext';
 import { ToastProvider } from './components/ui/ToastProvider';
 import AppLayout from './components/layout/AppLayout';
 import LandingPage from './pages/LandingPage';
@@ -26,6 +26,19 @@ function AuthExpiryNavigator() {
     window.addEventListener('graphcv:auth-expired', handleExpiry);
     return () => window.removeEventListener('graphcv:auth-expired', handleExpiry);
   }, [navigate]);
+
+  return null;
+}
+
+function RouteJobSync() {
+  const { user } = useAuth();
+  const { syncActiveJobs } = useJobQueue();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (!user) return;
+    syncActiveJobs();
+  }, [user, pathname, syncActiveJobs]);
 
   return null;
 }
@@ -70,6 +83,7 @@ export default function App() {
           <JobQueueProvider>
             <BrowserRouter>
               <AuthExpiryNavigator />
+              <RouteJobSync />
               <Routes>
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/contact" element={<ContactPage />} />

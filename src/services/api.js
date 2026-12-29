@@ -145,8 +145,11 @@ apiClient.interceptors.response.use(
       if (parsed) payload = parsed;
     }
     const status = error?.response?.status ?? 0;
+    const isClientTimeout = error?.code === 'ECONNABORTED' || String(error?.message || '').toLowerCase().includes('timeout of');
     const code = payload?.code || payload?.errorCode || '';
-    const message = payload?.message || payload?.error || error?.message || 'Request failed';
+    const message = isClientTimeout
+      ? 'The server took too long to respond while starting your request. Please try again.'
+      : payload?.message || payload?.error || error?.message || 'Request failed';
     const requestUrl = error?.config?.url || '';
     const expired = !isAuthEntryUrl(requestUrl) && isAuthExpirySignal(status, message, code);
 
@@ -236,8 +239,9 @@ export const resumesApi = {
 };
 
 export const latexApi = {
-  importResume(resumeId) {
-    return apiClient.post(`/latex/${resumeId}/import`);
+  importResume(resumeId, options = {}) {
+    const body = options?.force ? { force: true } : {};
+    return apiClient.post(`/latex/${resumeId}/import`, body);
   },
   getLatex(resumeId) {
     return apiClient.get(`/latex/${resumeId}`);
@@ -261,7 +265,7 @@ export const toolsApi = {
       resumeId: resumeId || undefined,
       resumeImage: !resumeId ? resumeImage : undefined,
     });
-    return apiClient.post('/uploads/evaluate', body);
+    return apiClient.post('/uploads/evaluate', body, { timeout: 60000 });
   },
   enhanceResume({ mode, resumeId, resumeImage, jdImage, targetRole }) {
     const body = buildFormData({
@@ -271,14 +275,14 @@ export const toolsApi = {
       jdImage: mode === 'jd-tailored' ? jdImage : undefined,
       targetRole,
     });
-    return apiClient.post('/uploads/enhance', body);
+    return apiClient.post('/uploads/enhance', body, { timeout: 60000 });
   },
   roastResume({ resumeId, resume }) {
     const body = buildFormData({
       resumeId: resumeId || undefined,
       resume: !resumeId ? resume : undefined,
     });
-    return apiClient.post('/uploads/roast', body);
+    return apiClient.post('/uploads/roast', body, { timeout: 60000 });
   },
   getJob(jobId) {
     return apiClient.get(`/uploads/jobs/${jobId}`);

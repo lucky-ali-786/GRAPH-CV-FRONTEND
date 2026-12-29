@@ -8,6 +8,13 @@ import { useToast } from '../components/ui/ToastProvider';
 import ResumePicker from '../components/ui/ResumePicker';
 import ResumeProcessingStage from '../components/ui/ResumeProcessingStage';
 import { RoastResultSkeleton } from '../components/ui/Skeleton';
+import {
+  getJobCompositeKey,
+  isTerminalFailure,
+  isTerminalStatus,
+  isTerminalSuccess,
+} from '../lib/jobStatus';
+import { formatJobErrorMessage } from '../lib/formatters';
 
 const ROAST_DEFAULT_NODES = [
   'Reading Resume',
@@ -136,7 +143,8 @@ export function RoastReportView({ result }) {
 
 export default function RoasterPage() {
   const [searchParams] = useSearchParams();
-  const { jobs, enqueueJob } = useJobQueue();
+  const urlJobId = searchParams.get('jobId') || '';
+  const { jobs, completedJobResults, enqueueJob, checkJobNow } = useJobQueue();
   const { toast } = useToast();
 
   const [resumeSelection, setResumeSelection] = useState({
@@ -145,14 +153,39 @@ export default function RoasterPage() {
     file: null,
     name: '',
   });
-  const [selectedJobId, setSelectedJobId] = useState(null);
+  const [selectedJobId, setSelectedJobId] = useState(urlJobId || null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [nowMs, setNowMs] = useState(Date.now());
 
   const roastJobs = jobs.filter((item) => item.type === 'roast');
-  const activeRun = roastJobs.find((item) => item.jobId === selectedJobId) || roastJobs[0] || null;
-  const activeRunIsLive = Boolean(activeRun && activeRun.status !== 'COMPLETED' && activeRun.status !== 'FAILED');
+  const compositeKey = getJobCompositeKey('roast', resumeSelection.resumeId);
+  const fallbackCompleted = compositeKey ? completedJobResults[compositeKey] : null;
+  const activeRun =
+    roastJobs.find((item) => item.jobId === selectedJobId) ||
+    (selectedJobId ? completedJobResults[selectedJobId] : null) ||
+    roastJobs[0] ||
+    fallbackCompleted ||
+    null;
+  const activeRunIsLive = Boolean(activeRun && !isTerminalStatus(activeRun.status));
+  const activeRunIsSuccess = Boolean(activeRun && isTerminalSuccess(activeRun.status));
+  const activeRunIsFailure = Boolean(activeRun && isTerminalFailure(activeRun.status));
+
+  useEffect(() => {
+    if (urlJobId) {
+      setSelectedJobId(urlJobId);
+      const cached = completedJobResults[urlJobId];
+      if (!cached || (isTerminalSuccess(cached.status) && !cached.result)) {
+        checkJobNow(urlJobId);
+      }
+    }
+  }, [urlJobId, completedJobResults, checkJobNow]);
+
+  useEffect(() => {
+    if (activeRun && activeRunIsSuccess && !activeRun.result) {
+      checkJobNow(activeRun.jobId, { notifyIfActive: false });
+    }
+  }, [activeRun, activeRunIsSuccess, checkJobNow]);
 
   useEffect(() => {
     if (!activeRunIsLive) return undefined;
@@ -271,13 +304,18 @@ export default function RoasterPage() {
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           {roastJobs.map((item) => {
             const selected = activeRun?.jobId === item.jobId;
-            const done = item.status === 'COMPLETED';
-            const failed = item.status === 'FAILED';
+            const done = isTerminalSuccess(item.status);
+            const failed = isTerminalFailure(item.status);
             return (
               <button
                 key={item.jobId}
                 type="button"
-                onClick={() => setSelectedJobId(item.jobId)}
+                onClick={() => {
+                  setSelectedJobId(item.jobId);
+                  if (!isTerminalStatus(item.status) || (done && !item.result)) {
+                    checkJobNow(item.jobId);
+                  }
+                }}
                 className={`px-3 py-1.5 rounded-lg border font-mono text-[11px] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                   selected
                     ? 'bg-[#18201D] border-[#3ECF8E]/45 text-[#EDEDED]'
@@ -310,17 +348,19 @@ export default function RoasterPage() {
         </ResumeProcessingStage>
       )}
 
-      {activeRun && activeRun.status === 'FAILED' && (
+      {activeRun && activeRunIsFailure && (
         <div className="glass-card rounded-2xl p-5 border-rose-500/30 flex items-start gap-3">
           <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" strokeWidth={1.65} />
           <div>
             <h3 className="text-sm font-medium text-[#EDEDED]">Roast failed</h3>
-            <p className="text-xs text-[#8E9994] mt-1">{activeRun.error || 'Please try again with a clearer resume image.'}</p>
+            <p className="text-xs text-[#8E9994] mt-1">
+              {formatJobErrorMessage(activeRun.error, 'roast')}
+            </p>
           </div>
         </div>
       )}
 
-      {activeRun && activeRun.status === 'COMPLETED' && activeRun.result && (
+      {activeRun && activeRunIsSuccess && activeRun.result && (
         <RoastReportView result={activeRun.result} />
       )}
     </div>

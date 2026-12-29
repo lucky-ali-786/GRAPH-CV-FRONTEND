@@ -10,16 +10,27 @@ import {
   ArrowRight,
   CheckCircle2,
   Loader2,
+  RefreshCw,
 } from 'lucide-react';
 import { toolsApi } from '../services/api';
 import { useJobQueue } from '../context/JobQueueContext';
 import { useToast } from '../components/ui/ToastProvider';
-import { parseBoldSegments } from '../lib/formatters';
+import {
+  parseBoldSegments,
+  formatJobErrorMessage,
+  sanitizeStageMessage,
+} from '../lib/formatters';
 import ResumePicker from '../components/ui/ResumePicker';
 import SegmentedControl from '../components/ui/SegmentedControl';
 import ResumeProcessingStage from '../components/ui/ResumeProcessingStage';
 import CopyButton from '../components/ui/CopyButton';
 import { EnhancerResultSkeleton } from '../components/ui/Skeleton';
+import {
+  getJobCompositeKey,
+  isTerminalFailure,
+  isTerminalStatus,
+  isTerminalSuccess,
+} from '../lib/jobStatus';
 
 const ENHANCE_DEFAULT_NODES = [
   'Rewriting Experience',
@@ -275,8 +286,9 @@ export default function EnhancerPage() {
   const [searchParams] = useSearchParams();
   const initialMode = searchParams.get('mode') === 'jd-tailored' ? 'jd-tailored' : 'normal';
   const preselectId = searchParams.get('resumeId') || '';
+  const urlJobId = searchParams.get('jobId') || '';
 
-  const { jobs, enqueueJob } = useJobQueue();
+  const { jobs, completedJobResults, enqueueJob, checkJobNow } = useJobQueue();
   const { toast } = useToast();
 
   const [mode, setMode] = useState(initialMode);
@@ -285,14 +297,39 @@ export default function EnhancerPage() {
   const [jdPreview, setJdPreview] = useState('');
   const [targetRole, setTargetRole] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [selectedJobId, setSelectedJobId] = useState(null);
+  const [selectedJobId, setSelectedJobId] = useState(urlJobId || null);
   const [formError, setFormError] = useState('');
   const [nowMs, setNowMs] = useState(Date.now());
   const jdInputRef = useRef(null);
 
   const enhancerJobs = jobs.filter((item) => item.type === 'ats-enhancement');
-  const activeRun = enhancerJobs.find((item) => item.jobId === selectedJobId) || enhancerJobs[0] || null;
-  const activeRunIsLive = Boolean(activeRun && activeRun.status !== 'COMPLETED' && activeRun.status !== 'FAILED');
+  const compositeKey = getJobCompositeKey('ats-enhancement', resumePick.resumeId);
+  const fallbackCompleted = compositeKey ? completedJobResults[compositeKey] : null;
+  const activeRun =
+    enhancerJobs.find((item) => item.jobId === selectedJobId) ||
+    (selectedJobId ? completedJobResults[selectedJobId] : null) ||
+    enhancerJobs[0] ||
+    fallbackCompleted ||
+    null;
+  const activeRunIsLive = Boolean(activeRun && !isTerminalStatus(activeRun.status));
+  const activeRunIsSuccess = Boolean(activeRun && isTerminalSuccess(activeRun.status));
+  const activeRunIsFailure = Boolean(activeRun && isTerminalFailure(activeRun.status));
+
+  useEffect(() => {
+    if (urlJobId) {
+      setSelectedJobId(urlJobId);
+      const cached = completedJobResults[urlJobId];
+      if (!cached || (isTerminalSuccess(cached.status) && !cached.result)) {
+        checkJobNow(urlJobId);
+      }
+    }
+  }, [urlJobId, completedJobResults, checkJobNow]);
+
+  useEffect(() => {
+    if (activeRun && activeRunIsSuccess && !activeRun.result) {
+      checkJobNow(activeRun.jobId, { notifyIfActive: false });
+    }
+  }, [activeRun, activeRunIsSuccess, checkJobNow]);
 
   useEffect(() => {
     if (!activeRunIsLive) return undefined;
@@ -310,13 +347,13 @@ export default function EnhancerPage() {
     return () => URL.revokeObjectURL(url);
   }, [jdFile]);
 
-  const handleRun = async () => {
+  const submitEnhancement = async (payload) => {
     setFormError('');
-    if (!resumePick.resumeId && !resumePick.file) {
+    if (!payload.resumePick?.resumeId && !payload.resumePick?.file) {
       setFormError('Select a resume from Profile or upload a resume image.');
       return;
     }
-    if (mode === 'jd-tailored' && !jdFile) {
+    if (payload.mode === 'jd-tailored' && !payload.jdFile) {
       setFormError('Upload a job description image for JD-Tailored mode.');
       return;
     }
@@ -324,41 +361,73 @@ export default function EnhancerPage() {
     setSubmitting(true);
 
     try {
-      const labelName = resumePick.name || resumePick.resume?.name || resumePick.file?.name || 'Resume';
+      const labelName =
+        payload.resumePick.name ||
+        payload.resumePick.resume?.name ||
+        payload.resumePick.file?.name ||
+        'Resume';
       const res = await toolsApi.enhanceResume({
-        mode,
-        resumeId: resumePick.resumeId || undefined,
-        resumeImage: !resumePick.resumeId ? resumePick.file : undefined,
-        jdImage: mode === 'jd-tailored' ? jdFile : undefined,
-        targetRole: targetRole.trim() || undefined,
+        mode: payload.mode,
+        resumeId: payload.resumePick.resumeId || undefined,
+        resumeImage: !payload.resumePick.resumeId ? payload.resumePick.file : undefined,
+        jdImage: payload.mode === 'jd-tailored' ? payload.jdFile : undefined,
+        targetRole: payload.targetRole?.trim() || undefined,
       });
       const jobId = res?.jobId || res?._id;
       if (jobId) {
         enqueueJob({
           jobId,
           type: 'ats-enhancement',
-          label: mode === 'jd-tailored' ? 'JD Enhancer' : 'Enhancer',
-          mode,
-          resumeId: resumePick.resumeId || '',
+          label: payload.mode === 'jd-tailored' ? 'JD Enhancer' : 'Enhancer',
+          mode: payload.mode,
+          resumeId: payload.resumePick.resumeId || '',
           resumeName: labelName,
           route: '/enhance',
+          retryPayload: {
+            mode: payload.mode,
+            resumePick: payload.resumePick,
+            jdFile: payload.jdFile,
+            targetRole: payload.targetRole,
+          },
         });
         setSelectedJobId(jobId);
         toast({
           title: 'Enhancement queued',
-          description: `Running for ${labelName}. You can queue another anytime.`,
+          description: `Queued for ${labelName}. You can queue another anytime.`,
           tone: 'success',
         });
       }
     } catch (err) {
       if (err?.isAuthExpired) return;
-      setFormError(err.message || 'Unable to start enhancement.');
+      setFormError(formatJobErrorMessage(err.message, 'ats-enhancement'));
     } finally {
       setSubmitting(false);
     }
   };
 
+  const handleRun = () =>
+    submitEnhancement({ mode, resumePick, jdFile, targetRole });
+
+  const handleRetryRun = (job) => {
+    const savedPayload = job?.retryPayload || { mode, resumePick, jdFile, targetRole };
+    submitEnhancement(savedPayload);
+  };
+
   const elapsedMs = activeRun ? Math.max(0, nowMs - (activeRun.createdAt || nowMs)) : 0;
+
+  const activeStageStatus = String(activeRun?.status || 'QUEUED').toUpperCase();
+  const stageTitle = activeRun?.isRetrying
+    ? 'Finalizing Enhancement'
+    : activeStageStatus === 'QUEUED' || activeStageStatus === 'WAITING'
+    ? 'Queued for enhancement...'
+    : 'Enhancing Resume';
+  const stageSubtitle = activeRun?.isRetrying
+    ? 'Still working on your resume — finalizing details...'
+    : activeRun?.stageMessage
+    ? sanitizeStageMessage(activeRun.stageMessage, 'Tailoring bullet points...')
+    : activeStageStatus === 'QUEUED' || activeStageStatus === 'WAITING'
+    ? 'Your resume is in line and will start momentarily.'
+    : 'Analyzing experience & projects...';
 
   return (
     <div className="flex flex-col gap-6">
@@ -514,13 +583,18 @@ export default function EnhancerPage() {
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           {enhancerJobs.map((item) => {
             const selected = activeRun?.jobId === item.jobId;
-            const done = item.status === 'COMPLETED';
-            const failed = item.status === 'FAILED';
+            const done = isTerminalSuccess(item.status);
+            const failed = isTerminalFailure(item.status);
             return (
               <button
                 key={item.jobId}
                 type="button"
-                onClick={() => setSelectedJobId(item.jobId)}
+                onClick={() => {
+                  setSelectedJobId(item.jobId);
+                  if (!isTerminalStatus(item.status) || (done && !item.result)) {
+                    checkJobNow(item.jobId);
+                  }
+                }}
                 className={`px-3 py-1.5 rounded-lg border font-mono text-[11px] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                   selected
                     ? 'bg-[#18201D] border-[#3ECF8E]/45 text-[#EDEDED]'
@@ -545,26 +619,47 @@ export default function EnhancerPage() {
         <ResumeProcessingStage
           variant="ats-enhancement"
           mode={activeRun.mode || mode}
+          title={stageTitle}
+          subtitle={stageSubtitle}
           nodeProgress={activeRun.nodeProgress}
           defaultSteps={ENHANCE_DEFAULT_NODES}
-          status={activeRun.status || 'WAITING'}
+          status={activeRun.status || 'QUEUED'}
           elapsedMs={elapsedMs}
         >
           <EnhancerResultSkeleton />
         </ResumeProcessingStage>
       )}
 
-      {activeRun && activeRun.status === 'FAILED' && (
-        <div className="glass-card rounded-2xl border-rose-500/30 p-5 flex items-start gap-3">
-          <AlertCircle size={16} strokeWidth={1.65} className="text-rose-400 shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm font-medium text-[#EDEDED]">Enhancement failed</p>
-            <p className="text-xs text-[#8E9994] mt-0.5">{activeRun.error || 'Please try again.'}</p>
+      {activeRun && activeRunIsFailure && (
+        <div className="rounded-2xl bg-[#111614] border border-white/[0.08] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-rose-500/12 border border-rose-500/25 flex items-center justify-center shrink-0">
+              <AlertCircle size={17} strokeWidth={1.75} className="text-rose-400" />
+            </div>
+            <div className="flex flex-col gap-1 min-w-0">
+              <p className="text-sm font-semibold text-[#EDEDED]">Enhancement could not complete</p>
+              <p className="text-xs text-[#8E9994] leading-relaxed">
+                {formatJobErrorMessage(activeRun.error, 'ats-enhancement')}
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => handleRetryRun(activeRun)}
+            className="h-10 px-4 rounded-xl bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] disabled:opacity-50 text-xs font-semibold inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer transition-colors"
+          >
+            {submitting ? (
+              <Loader2 size={14} strokeWidth={1.9} className="animate-spin" />
+            ) : (
+              <RefreshCw size={14} strokeWidth={1.9} />
+            )}
+            <span>Retry Enhancement</span>
+          </button>
         </div>
       )}
 
-      {activeRun && activeRun.status === 'COMPLETED' && activeRun.result && (
+      {activeRun && activeRunIsSuccess && activeRun.result && (
         <EnhancerReportView
           result={activeRun.result}
           mode={activeRun.mode || mode}

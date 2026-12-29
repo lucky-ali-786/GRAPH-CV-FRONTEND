@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useSearchParams, Link } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -18,9 +19,10 @@ import {
   Play,
   Loader2,
   FileText,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { latexApi, resumesApi } from '../services/api';
-import { useJobStream } from '../hooks/useJobStream';
 import { useJobQueue } from '../context/JobQueueContext';
 import { useToast } from '../components/ui/ToastProvider';
 import { downloadBlob } from '../lib/formatters';
@@ -100,6 +102,8 @@ function normalizeResumeId(resume) {
 function extractCompileDetails(err) {
   if (!err) return 'Compilation failed. Check your LaTeX syntax and try again.';
   const data = err.data;
+  if (typeof data?.errorLog === 'string' && data.errorLog.trim()) return data.errorLog.trim();
+  if (typeof data?.data?.errorLog === 'string' && data.data.errorLog.trim()) return data.data.errorLog.trim();
   if (typeof data?.details === 'string' && data.details.trim()) return data.details.trim();
   if (typeof data?.log === 'string' && data.log.trim()) return data.log.trim();
   if (Array.isArray(data?.errors) && data.errors.length > 0) {
@@ -108,10 +112,112 @@ function extractCompileDetails(err) {
   return err.message || 'Compilation failed. Check your LaTeX syntax and try again.';
 }
 
+function ReimportConfirmDialog({ isOpen, onClose, onConfirm, isLoading = false }) {
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && !isLoading) {
+        onClose();
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, isLoading, onClose]);
+
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          onClick={() => {
+            if (!isLoading) onClose();
+          }}
+          className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <motion.div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="reimport-dialog-title"
+            aria-describedby="reimport-dialog-desc"
+            initial={{ opacity: 0, scale: 0.96, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 6 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#111614] border border-white/[0.1] rounded-2xl p-6 shadow-2xl max-w-md w-full flex flex-col gap-5"
+          >
+            <div className="flex items-start gap-4">
+              <div className="w-11 h-11 rounded-xl bg-[#3ECF8E]/12 border border-[#3ECF8E]/25 flex items-center justify-center shrink-0">
+                <RefreshCw size={19} strokeWidth={1.75} className="text-[#3ECF8E]" />
+              </div>
+              <div className="flex flex-col gap-1.5 min-w-0">
+                <h2
+                  id="reimport-dialog-title"
+                  className="font-sans text-lg font-semibold tracking-[-0.02em] text-[#EDEDED]"
+                >
+                  Re-import LaTeX from original resume?
+                </h2>
+                <p
+                  id="reimport-dialog-desc"
+                  className="font-sans text-sm leading-relaxed text-[#8E9994]"
+                >
+                  This will replace the current code in the editor with a freshly generated layout from your uploaded resume image.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2 border-t border-white/[0.06]">
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={onClose}
+                className="h-10 px-4 rounded-xl bg-[#070A09] border border-white/[0.1] hover:border-white/[0.2] hover:bg-[#18201D] text-sm font-medium text-[#EDEDED] cursor-pointer disabled:opacity-50 transition-colors duration-150"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={onConfirm}
+                className="h-10 px-4 rounded-xl bg-[#3ECF8E] hover:bg-[#4AD99A] text-sm font-semibold text-[#06130E] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 transition-colors duration-150"
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 size={15} className="animate-spin" />
+                    <span>Re-importing...</span>
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw size={14} strokeWidth={1.85} />
+                    <span>Re-import</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
+  );
+}
+
 export default function LatexEditorPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { enqueueJob } = useJobQueue();
+  const { jobs, enqueueJob } = useJobQueue();
   const { toast } = useToast();
   const notify = useCallback(
     (title, tone = 'info', description = '') => toast({ title, tone, description }),
@@ -131,6 +237,7 @@ export default function LatexEditorPage() {
 
   const [importJobsByResume, setImportJobsByResume] = useState({});
   const [importingIds, setImportingIds] = useState({});
+  const [reimportOpen, setReimportOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
 
@@ -138,13 +245,15 @@ export default function LatexEditorPage() {
   const [exportingPdf, setExportingPdf] = useState(false);
   const [pdfUrl, setPdfUrl] = useState('');
   const [compileError, setCompileError] = useState('');
+  const [errorExpanded, setErrorExpanded] = useState(true);
   const [previewTab, setPreviewTab] = useState('pdf');
   const [mobilePane, setMobilePane] = useState('editor');
   const [zoom, setZoom] = useState(1);
+  const [nowMs, setNowMs] = useState(Date.now());
 
   const justSavedTimerRef = useRef(null);
-  const pdfUrlRef = useRef('');
   const lastPdfBlobRef = useRef(null);
+  const lastCompiledCodeRef = useRef('');
   const compileRequestRef = useRef(0);
   const selectedResumeIdRef = useRef(selectedResumeId);
 
@@ -155,31 +264,40 @@ export default function LatexEditorPage() {
   const isDirty = hasDocument && code !== savedCode;
   const selectedResume = resumes.find((item) => normalizeResumeId(item) === selectedResumeId) || null;
   const activeImportJobId = selectedResumeId ? importJobsByResume[selectedResumeId] || null : null;
+  const activeImportJob = activeImportJobId
+    ? jobs.find((item) => item.jobId === activeImportJobId) || null
+    : null;
+  const isConverting = Boolean(activeImportJobId || importingIds[selectedResumeId]);
 
-  const replacePdfUrl = useCallback((blob) => {
-    if (pdfUrlRef.current) {
-      URL.revokeObjectURL(pdfUrlRef.current);
-      pdfUrlRef.current = '';
-    }
-    if (blob) {
-      const nextUrl = URL.createObjectURL(blob);
-      pdfUrlRef.current = nextUrl;
-      lastPdfBlobRef.current = blob;
-      setPdfUrl(nextUrl);
-    } else {
-      lastPdfBlobRef.current = null;
-      setPdfUrl('');
-    }
-  }, []);
+  useEffect(() => {
+    if (!isConverting) return undefined;
+    const timer = setInterval(() => setNowMs(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [isConverting]);
+
+  useEffect(() => {
+    if (!pdfUrl) return undefined;
+    return () => {
+      URL.revokeObjectURL(pdfUrl);
+    };
+  }, [pdfUrl]);
 
   useEffect(() => {
     return () => {
-      if (pdfUrlRef.current) {
-        URL.revokeObjectURL(pdfUrlRef.current);
-        pdfUrlRef.current = '';
-      }
       if (justSavedTimerRef.current) clearTimeout(justSavedTimerRef.current);
     };
+  }, []);
+
+  const replacePdfUrl = useCallback((blob, compiledCode = '') => {
+    if (blob) {
+      lastPdfBlobRef.current = blob;
+      lastCompiledCodeRef.current = compiledCode;
+      setPdfUrl(URL.createObjectURL(blob));
+    } else {
+      lastPdfBlobRef.current = null;
+      lastCompiledCodeRef.current = '';
+      setPdfUrl('');
+    }
   }, []);
 
   const applyLatexPayload = useCallback((payload) => {
@@ -223,13 +341,14 @@ export default function LatexEditorPage() {
       if (!resumeId || !sourceCode) return null;
       const reqId = ++compileRequestRef.current;
       setCompiling(true);
-      setCompileError('');
       try {
         const blob = await latexApi.exportPdf(resumeId, sourceCode);
         if (reqId !== compileRequestRef.current || selectedResumeIdRef.current !== resumeId) {
           return null;
         }
-        replacePdfUrl(blob);
+        replacePdfUrl(blob, sourceCode);
+        setCompileError('');
+        setErrorExpanded(true);
         if (!silent) {
           notify('PDF preview updated', 'success');
         }
@@ -241,8 +360,9 @@ export default function LatexEditorPage() {
         }
         const details = extractCompileDetails(err);
         setCompileError(details);
+        setErrorExpanded(true);
         if (!silent) {
-          notify('Compilation error', 'error', err.message || 'Check your LaTeX syntax.');
+          notify('Compilation failed', 'error', 'Check your LaTeX syntax.');
         }
         return null;
       } finally {
@@ -288,45 +408,6 @@ export default function LatexEditorPage() {
     [applyLatexPayload, markResumeReady, replacePdfUrl, compilePreview, notify]
   );
 
-  const importStream = useJobStream(activeImportJobId, {
-    onComplete: async (data) => {
-      const targetId = selectedResumeIdRef.current;
-      setImportJobsByResume((prev) => {
-        const next = { ...prev };
-        if (targetId) delete next[targetId];
-        return next;
-      });
-      setImportingIds((prev) => {
-        const next = { ...prev };
-        if (targetId) delete next[targetId];
-        return next;
-      });
-      if (targetId) markResumeReady(targetId);
-      if (data?.result?.latexCode || data?.result?.latex) {
-        const nextCode = applyLatexPayload(data.result);
-        if (targetId && nextCode) {
-          compilePreview(targetId, nextCode, { silent: true });
-        }
-      } else if (targetId) {
-        await fetchExistingLatex(targetId);
-      }
-    },
-    onFail: (data) => {
-      const targetId = selectedResumeIdRef.current;
-      setImportJobsByResume((prev) => {
-        const next = { ...prev };
-        if (targetId) delete next[targetId];
-        return next;
-      });
-      setImportingIds((prev) => {
-        const next = { ...prev };
-        if (targetId) delete next[targetId];
-        return next;
-      });
-      notify('LaTeX conversion failed', 'error', data?.error || 'Please try again.');
-    },
-  });
-
   useEffect(() => {
     const onJobFinished = (event) => {
       const { job, status, data } = event.detail || {};
@@ -346,9 +427,13 @@ export default function LatexEditorPage() {
       if (status === 'COMPLETED') {
         markResumeReady(job.resumeId);
         if (selectedResumeIdRef.current === job.resumeId) {
-          if (data?.result?.latexCode || data?.result?.latex) {
+          const resultCode = data?.result?.latexCode || data?.result?.latex || data?.result?.code;
+          if (resultCode) {
             const loadedCode = applyLatexPayload(data.result);
-            if (loadedCode) compilePreview(job.resumeId, loadedCode, { silent: true });
+            if (loadedCode) {
+              setPreviewTab('pdf');
+              compilePreview(job.resumeId, loadedCode, { silent: true });
+            }
           } else {
             fetchExistingLatex(job.resumeId);
           }
@@ -400,7 +485,7 @@ export default function LatexEditorPage() {
     fetchExistingLatex(selectedResumeId);
   }, [selectedResumeId]);
 
-  const handleImport = async () => {
+  const handleImport = async ({ force = false } = {}) => {
     if (!selectedResumeId) {
       notify('Select a resume first', 'error');
       return;
@@ -408,9 +493,11 @@ export default function LatexEditorPage() {
     const targetId = selectedResumeId;
     const targetName = selectedResume?.name || 'Resume';
     setImportingIds((prev) => ({ ...prev, [targetId]: true }));
+    setReimportOpen(false);
+
     try {
-      const data = await latexApi.importResume(targetId);
-      if (data?.latexCode || data?.latex) {
+      const data = await latexApi.importResume(targetId, { force });
+      if (data?.latexCode || data?.latex || data?.code) {
         markResumeReady(targetId);
         setImportingIds((prev) => {
           const next = { ...prev };
@@ -419,9 +506,15 @@ export default function LatexEditorPage() {
         });
         if (selectedResumeIdRef.current === targetId) {
           const loadedCode = applyLatexPayload(data);
-          if (loadedCode) compilePreview(targetId, loadedCode, { silent: true });
+          if (loadedCode) {
+            setPreviewTab('pdf');
+            compilePreview(targetId, loadedCode, { silent: true });
+          }
         }
-        notify('Resume ready in LaTeX Studio', 'success');
+        notify(
+          force ? 'LaTeX re-imported from resume' : 'Resume ready in LaTeX Studio',
+          'success'
+        );
         return;
       }
       if (data?.jobId) {
@@ -429,12 +522,16 @@ export default function LatexEditorPage() {
         enqueueJob({
           jobId: data.jobId,
           type: 'latex-convert',
-          label: 'LaTeX Import',
+          label: force ? 'LaTeX Re-import' : 'LaTeX Import',
           resumeId: targetId,
           resumeName: targetName,
           route: `/latex?resumeId=${encodeURIComponent(targetId)}`,
         });
-        notify('LaTeX conversion queued', 'info', `Converting ${targetName} in the background.`);
+        notify(
+          force ? 'Re-import queued' : 'LaTeX conversion queued',
+          'info',
+          `Generating fresh layout for ${targetName}.`
+        );
         return;
       }
       setImportingIds((prev) => {
@@ -474,6 +571,7 @@ export default function LatexEditorPage() {
         if (justSavedTimerRef.current) clearTimeout(justSavedTimerRef.current);
         justSavedTimerRef.current = setTimeout(() => setJustSaved(false), 1800);
         if (recompile) {
+          setPreviewTab('pdf');
           await compilePreview(selectedResumeId, code, { silent: false });
         } else {
           notify('Changes saved', 'success');
@@ -507,8 +605,13 @@ export default function LatexEditorPage() {
     setExportingPdf(true);
     try {
       const safeName = (selectedResume?.name || 'resume').replace(/[^a-zA-Z0-9-_]+/g, '_');
-      let blob = !isDirty && lastPdfBlobRef.current ? lastPdfBlobRef.current : null;
+      const isUpToDate =
+        Boolean(lastPdfBlobRef.current) &&
+        lastCompiledCodeRef.current === code &&
+        !compileError;
+      let blob = isUpToDate ? lastPdfBlobRef.current : null;
       if (!blob) {
+        setPreviewTab('pdf');
         blob = await compilePreview(selectedResumeId, code, { silent: true });
       }
       if (!blob) return;
@@ -525,10 +628,12 @@ export default function LatexEditorPage() {
   const resumeImageUrl =
     selectedResume?.imageUrl || selectedResume?.url || selectedResume?.previewUrl || '';
 
-  const isConverting = Boolean(activeImportJobId || importingIds[selectedResumeId]);
+  const elapsedMs = activeImportJob
+    ? Math.max(0, nowMs - (activeImportJob.createdAt || nowMs))
+    : 0;
 
   return (
-    <div className="flex flex-col gap-4 h-[calc(100vh-7.5rem)] min-h-[680px]">
+    <div className="flex flex-col gap-3.5">
       <div className="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           <div className="flex items-center gap-2 pr-2 border-r border-white/[0.08]">
@@ -559,12 +664,24 @@ export default function LatexEditorPage() {
             )}
           </select>
 
+          {selectedResume && hasDocument && (
+            <button
+              type="button"
+              onClick={() => setReimportOpen(true)}
+              disabled={isConverting}
+              className="h-9 px-3 rounded-lg border border-white/[0.1] bg-[#070A09] hover:bg-[#18201D] hover:border-[#3ECF8E]/30 disabled:opacity-45 text-xs font-medium text-[#EDEDED] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isConverting ? 'animate-spin text-[#3ECF8E]' : 'text-[#8E9994]'}`} strokeWidth={1.75} />
+              <span>{isConverting ? 'Re-importing...' : 'Re-import Resume'}</span>
+            </button>
+          )}
+
           {!hasDocument && selectedResume && (
             <button
               type="button"
-              onClick={handleImport}
+              onClick={() => handleImport({ force: false })}
               disabled={isConverting}
-              className="h-9 px-3 rounded-lg bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] disabled:opacity-50 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-3 rounded-lg bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] disabled:opacity-50 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isConverting ? 'animate-spin' : ''}`} strokeWidth={1.75} />
               <span>{isConverting ? 'Converting...' : 'Convert to LaTeX'}</span>
@@ -645,7 +762,7 @@ export default function LatexEditorPage() {
             ) : (
               <Save className="w-3.5 h-3.5" strokeWidth={1.75} />
             )}
-            <span>{justSaved ? 'Saved' : saving ? 'Saving...' : 'Save Changes'}</span>
+            <span>{justSaved ? 'Saved' : saving ? 'Saving...' : 'Save'}</span>
             {isDirty && !justSaved && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
           </button>
 
@@ -657,7 +774,7 @@ export default function LatexEditorPage() {
               compilePreview(selectedResumeId, code, { silent: false });
             }}
             disabled={!hasDocument || compiling}
-            className="h-9 px-3 rounded-lg border border-white/[0.1] bg-[#18201D]/60 hover:bg-[#18201D] hover:border-[#3ECF8E]/30 disabled:opacity-45 text-xs font-medium text-[#EDEDED] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-9 px-3 rounded-lg border border-white/[0.1] bg-[#18201D]/60 hover:bg-[#18201D] hover:border-[#3ECF8E]/30 disabled:opacity-45 text-xs font-medium text-[#EDEDED] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
             {compiling ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin text-[#3ECF8E]" strokeWidth={1.75} />
@@ -671,7 +788,7 @@ export default function LatexEditorPage() {
             type="button"
             onClick={handleExportPdf}
             disabled={!hasDocument || exportingPdf || compiling}
-            className="h-9 px-3.5 rounded-lg bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] disabled:opacity-45 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-9 px-3.5 rounded-lg bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] disabled:opacity-45 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
             {exportingPdf ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.9} />
@@ -693,12 +810,12 @@ export default function LatexEditorPage() {
           >
             <ResumeProcessingStage
               variant="latex-convert"
-              title="Converting Resume to LaTeX"
-              status={importStream.status || 'WAITING'}
-              nodeProgress={importStream.nodeProgress}
+              title="Generating LaTeX from Resume"
+              status={activeImportJob?.status || 'WAITING'}
+              nodeProgress={activeImportJob?.nodeProgress || []}
               defaultSteps={LATEX_DEFAULT_NODES}
-              elapsedMs={importStream.elapsedMs}
-              bannerText="Converting in the background — you can switch to another resume anytime."
+              elapsedMs={elapsedMs}
+              bannerText="Generating in the background — your updated layout and PDF preview will load automatically."
             />
           </motion.div>
         )}
@@ -715,9 +832,9 @@ export default function LatexEditorPage() {
         />
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
         <div
-          className={`min-w-0 min-h-[420px] rounded-2xl overflow-hidden border border-white/[0.08] bg-[#070A09] flex-col ${
+          className={`min-w-0 h-[calc(100vh-9rem)] min-h-[640px] rounded-2xl overflow-hidden border border-white/[0.08] bg-[#070A09] flex-col ${
             mobilePane === 'editor' ? 'flex' : 'hidden lg:flex'
           }`}
         >
@@ -748,7 +865,7 @@ export default function LatexEditorPage() {
               ) : (
                 <button
                   type="button"
-                  onClick={handleImport}
+                  onClick={() => handleImport({ force: false })}
                   disabled={isConverting}
                   className="mt-5 h-9 px-4 rounded-lg bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] disabled:opacity-50 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
@@ -759,12 +876,12 @@ export default function LatexEditorPage() {
             </div>
           ) : (
             <>
-              <div className="h-10 px-4 border-b border-white/[0.06] bg-[#0D1210] flex items-center justify-between shrink-0">
-                <span className="font-mono text-[11px] text-[#8E9994] truncate">
-                  {(selectedResume?.name || 'resume').replace(/\s+/g, '-').toLowerCase()}
+              <div className="h-12 px-4 border-b border-white/[0.06] bg-[#0D1210] flex items-center justify-between shrink-0">
+                <span className="font-mono text-[11px] text-[#EDEDED] truncate">
+                  {selectedResume?.name || 'Untitled Resume'}
                 </span>
-                <span className="font-mono text-[10px] text-[#5C6963]">
-                  Ctrl+S to save &amp; compile
+                <span className="font-mono text-[10.5px] text-[#5C6963] whitespace-nowrap">
+                  Ctrl+S · Save &amp; Compile
                 </span>
               </div>
               <div className="flex-1 min-h-0">
@@ -776,7 +893,7 @@ export default function LatexEditorPage() {
                   beforeMount={registerLatexLanguage}
                   onChange={(value) => setCode(value ?? '')}
                   options={{
-                    fontFamily: '"Geist Mono", ui-monospace, SFMono-Regular, monospace',
+                    fontFamily: 'Geist Mono, monospace',
                     fontSize: 13,
                     lineHeight: 22,
                     minimap: { enabled: false },
@@ -794,7 +911,7 @@ export default function LatexEditorPage() {
         </div>
 
         <aside
-          className={`min-w-0 min-h-[420px] rounded-2xl border border-white/[0.08] bg-[#111614] overflow-hidden flex-col ${
+          className={`min-w-0 h-[calc(100vh-9rem)] min-h-[640px] rounded-2xl border border-white/[0.08] bg-[#111614] overflow-hidden flex-col ${
             mobilePane === 'preview' ? 'flex' : 'hidden lg:flex'
           }`}
         >
@@ -807,65 +924,106 @@ export default function LatexEditorPage() {
               size="sm"
             />
 
-            {previewTab === 'image' && resumeImageUrl && (
-              <div className="flex items-center gap-1">
-                <span className="font-mono text-[10.5px] text-[#8E9994] tabular-nums mr-1">
-                  {Math.round(zoom * 100)}%
+            <div className="flex items-center gap-2">
+              {previewTab === 'pdf' && compiling && pdfUrl && (
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] text-[#3ECF8E]">
+                  <Loader2 className="w-3 h-3 animate-spin" strokeWidth={2} />
+                  <span>Updating...</span>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.2).toFixed(2))))}
-                  aria-label="Zoom out"
-                  className="w-7 h-7 rounded-md border border-white/[0.08] bg-[#070A09] hover:border-[#3ECF8E]/30 text-[#8E9994] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ZoomOut className="w-3.5 h-3.5" strokeWidth={1.75} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setZoom(1)}
-                  aria-label="Reset zoom"
-                  className="w-7 h-7 rounded-md border border-white/[0.08] bg-[#070A09] hover:border-[#3ECF8E]/30 text-[#8E9994] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setZoom((z) => Math.min(2.6, Number((z + 0.2).toFixed(2))))}
-                  aria-label="Zoom in"
-                  className="w-7 h-7 rounded-md border border-white/[0.08] bg-[#070A09] hover:border-[#3ECF8E]/30 text-[#8E9994] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ZoomIn className="w-3.5 h-3.5" strokeWidth={1.75} />
-                </button>
-              </div>
-            )}
+              )}
+
+              {previewTab === 'image' && resumeImageUrl && (
+                <div className="flex items-center gap-1">
+                  <span className="font-mono text-[10.5px] text-[#8E9994] tabular-nums mr-1">
+                    {Math.round(zoom * 100)}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.2).toFixed(2))))}
+                    aria-label="Zoom out"
+                    className="w-7 h-7 rounded-md border border-white/[0.08] bg-[#070A09] hover:border-[#3ECF8E]/30 text-[#8E9994] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setZoom(1)}
+                    aria-label="Reset zoom"
+                    className="w-7 h-7 rounded-md border border-white/[0.08] bg-[#070A09] hover:border-[#3ECF8E]/30 text-[#8E9994] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => Math.min(2.6, Number((z + 0.2).toFixed(2))))}
+                    aria-label="Zoom in"
+                    className="w-7 h-7 rounded-md border border-white/[0.08] bg-[#070A09] hover:border-[#3ECF8E]/30 text-[#8E9994] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           {previewTab === 'pdf' ? (
-            <div className="flex-1 min-h-0 flex flex-col bg-[#070A09] p-3 gap-3">
-              {compileError && (
-                <div className="rounded-xl bg-rose-500/12 border border-rose-500/30 p-3.5 flex flex-col gap-1.5 shrink-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-rose-400">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                      LaTeX Compilation Error
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setCompileError('')}
-                      aria-label="Dismiss error"
-                      className="text-rose-300/70 hover:text-rose-300 cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    </button>
-                  </div>
-                  <pre className="font-mono text-[11px] text-rose-200/90 whitespace-pre-wrap break-words max-h-32 overflow-y-auto leading-relaxed">
-                    {compileError}
-                  </pre>
-                </div>
-              )}
+            <div className="flex-1 min-h-0 flex flex-col bg-[#070A09] p-3 gap-3 overflow-y-auto">
+              <AnimatePresence initial={false}>
+                {compileError && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.18 }}
+                    className="rounded-xl bg-rose-500/12 border border-rose-500/30 p-3 flex flex-col gap-2 shrink-0"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setErrorExpanded((prev) => !prev)}
+                        className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-rose-400 cursor-pointer text-left"
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.85} />
+                        <span>Compilation failed — check your LaTeX syntax</span>
+                        {errorExpanded ? (
+                          <ChevronUp className="w-3.5 h-3.5 text-rose-300/70" strokeWidth={1.85} />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5 text-rose-300/70" strokeWidth={1.85} />
+                        )}
+                      </button>
 
-              {compiling ? (
-                <div className="flex-1 rounded-xl border border-white/[0.06] bg-[#0D1210] p-6 flex flex-col items-center justify-center gap-3">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={compiling}
+                          onClick={() => compilePreview(selectedResumeId, code, { silent: false })}
+                          className="h-6 px-2 rounded-md bg-rose-500/15 border border-rose-500/30 hover:bg-rose-500/25 font-mono text-[10.5px] text-rose-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors"
+                        >
+                          <RefreshCw className={`w-2.5 h-2.5 ${compiling ? 'animate-spin' : ''}`} strokeWidth={2} />
+                          <span>Retry Compile</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCompileError('')}
+                          aria-label="Dismiss error"
+                          className="w-6 h-6 rounded-md inline-flex items-center justify-center text-rose-300/70 hover:text-rose-200 hover:bg-rose-500/15 cursor-pointer transition-colors"
+                        >
+                          <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {errorExpanded && (
+                      <pre className="font-mono text-xs text-rose-200/90 bg-[#0A0D0C]/75 border border-rose-500/20 rounded-lg px-3 py-2.5 whitespace-pre-wrap break-words max-h-36 overflow-y-auto leading-relaxed">
+                        {compileError}
+                      </pre>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {compiling && !pdfUrl ? (
+                <div className="flex-1 rounded-lg border border-white/[0.06] bg-[#0D1210] p-6 flex flex-col items-center justify-center gap-3">
                   <div className="w-full max-w-sm flex flex-col gap-3">
                     <div className="skeleton-block h-6 w-2/5 rounded-md" />
                     <div className="skeleton-block h-3 w-3/4 rounded-md" />
@@ -881,13 +1039,15 @@ export default function LatexEditorPage() {
                   </span>
                 </div>
               ) : pdfUrl ? (
-                <iframe
-                  title="Compiled PDF Preview"
-                  src={`${pdfUrl}#toolbar=0&navpanes=0`}
-                  className="flex-1 w-full h-full rounded-xl border border-white/[0.08] bg-white"
-                />
+                <div className="relative flex-1 min-h-0 w-full">
+                  <iframe
+                    src={`${pdfUrl}#view=FitH&toolbar=0&navpanes=0&scrollbar=1`}
+                    className="w-full h-full rounded-lg bg-white shadow-xl"
+                    title="Resume PDF Preview"
+                  />
+                </div>
               ) : (
-                <div className="flex-1 rounded-xl border border-white/[0.06] bg-[#0D1210] flex flex-col items-center justify-center text-center p-8 gap-3">
+                <div className="flex-1 rounded-lg border border-white/[0.06] bg-[#0D1210] flex flex-col items-center justify-center text-center p-8 gap-3">
                   <div className="w-11 h-11 rounded-xl bg-[#111614] border border-white/[0.08] flex items-center justify-center">
                     <FileText className="w-5 h-5 text-[#5C6963]" strokeWidth={1.75} />
                   </div>
@@ -915,16 +1075,18 @@ export default function LatexEditorPage() {
               )}
             </div>
           ) : (
-            <div className="flex-1 overflow-auto p-3 bg-[#070A09]">
+            <div className="flex-1 min-h-0 overflow-auto p-3 bg-[#070A09] flex items-center justify-center">
               {resumeImageUrl ? (
-                <div className="flex justify-center">
-                  <img
-                    src={resumeImageUrl}
-                    alt={selectedResume?.name || 'Original resume'}
-                    style={{ width: `${Math.round(zoom * 100)}%` }}
-                    className="max-w-none rounded-lg border border-white/[0.08]"
-                  />
-                </div>
+                <img
+                  src={resumeImageUrl}
+                  alt={selectedResume?.name || 'Original resume'}
+                  style={zoom === 1 ? undefined : { width: `${Math.round(zoom * 100)}%` }}
+                  className={
+                    zoom === 1
+                      ? 'object-contain max-h-full max-w-full rounded-lg border border-white/[0.08]'
+                      : 'max-w-none rounded-lg border border-white/[0.08]'
+                  }
+                />
               ) : (
                 <div className="h-full flex flex-col items-center justify-center text-center p-6">
                   <ImageIcon className="w-6 h-6 text-[#5C6963] mb-2" strokeWidth={1.75} />
@@ -935,6 +1097,13 @@ export default function LatexEditorPage() {
           )}
         </aside>
       </div>
+
+      <ReimportConfirmDialog
+        isOpen={reimportOpen}
+        onClose={() => setReimportOpen(false)}
+        onConfirm={() => handleImport({ force: true })}
+        isLoading={isConverting}
+      />
     </div>
   );
 }

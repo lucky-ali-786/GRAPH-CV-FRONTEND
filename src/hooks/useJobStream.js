@@ -1,7 +1,17 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { toolsApi, isAuthExpirySignal, triggerAuthExpiry } from '../services/api';
+import { isRetrySignal, sanitizeStageMessage } from '../lib/formatters';
+import {
+  extractJobPayload,
+  isTerminalFailure,
+  isTerminalStatus,
+  isTerminalSuccess,
+  normalizeStatus,
+  toCanonicalJobStatus,
+} from '../lib/jobStatus';
 
-const TERMINAL_STATUSES = new Set(['COMPLETED', 'FAILED']);
+const RECONNECT_DELAYS_MS = [1500, 3000, 5000];
+const POLL_INTERVAL_MS = 3000;
 const activeStreamCleanups = new Set();
 
 export function closeAllJobStreams() {
@@ -15,12 +25,26 @@ export function closeAllJobStreams() {
   activeStreamCleanups.clear();
 }
 
+function sanitizeNodeSteps(steps) {
+  if (!Array.isArray(steps)) return [];
+  return steps.map((step) => {
+    if (!step || typeof step !== 'object') return step;
+    const cleanedLabel = sanitizeStageMessage(step.label || step.name || step.node, step.label || step.name || '');
+    return {
+      ...step,
+      label: cleanedLabel,
+    };
+  });
+}
+
 export function useJobStream(jobId, { onComplete, onFail } = {}) {
   const [status, setStatus] = useState(null);
   const [nodeProgress, setNodeProgress] = useState([]);
   const [metrics, setMetrics] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
+  const [stageMessage, setStageMessage] = useState('');
+  const [isRetrying, setIsRetrying] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [transport, setTransport] = useState('sse');
   const [jobData, setJobData] = useState(null);
@@ -41,6 +65,8 @@ export function useJobStream(jobId, { onComplete, onFail } = {}) {
     setMetrics(null);
     setResult(null);
     setError(null);
+    setStageMessage('');
+    setIsRetrying(false);
     setElapsedMs(0);
     setTransport('sse');
     setJobData(null);
@@ -57,7 +83,10 @@ export function useJobStream(jobId, { onComplete, onFail } = {}) {
     let cancelled = false;
     let source = null;
     let pollTimer = null;
+    let reconnectTimer = null;
     let clockTimer = null;
+    let reconnectAttempt = 0;
+    let checkingAfterDrop = false;
 
     finalizedRef.current = false;
     startRef.current = Date.now();
@@ -66,13 +95,23 @@ export function useJobStream(jobId, { onComplete, onFail } = {}) {
     setMetrics(null);
     setResult(null);
     setError(null);
+    setStageMessage('');
+    setIsRetrying(false);
     setElapsedMs(0);
     setTransport('sse');
 
-    const stopTimers = () => {
+    const closeSource = () => {
       if (source) {
         source.close();
         source = null;
+      }
+    };
+
+    const stopTimers = () => {
+      closeSource();
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
       }
       if (pollTimer) {
         clearInterval(pollTimer);
@@ -99,112 +138,197 @@ export function useJobStream(jobId, { onComplete, onFail } = {}) {
     }, 100);
 
     const applyPayload = (raw) => {
-      if (cancelled || !raw) return;
-      const data = raw.data && typeof raw.data === 'object' ? raw.data : raw;
-      const nextStatus = data.status ? String(data.status).toUpperCase() : null;
+      if (cancelled || !raw) return null;
+      const data = extractJobPayload(raw);
+      if (!data) return null;
+
+      const rawStatusText = normalizeStatus(data.status || raw.event || '');
+      const canonicalStatus = toCanonicalJobStatus(rawStatusText);
       const rawErr = data.error || data.result?.error || '';
       const rawCode = data.code || data.result?.code || '';
+      const rawMsg = data.message || data.stageMessage || data.stage || data.step || '';
 
       if (isAuthExpirySignal(data.statusCode, rawErr, rawCode)) {
         forceClose();
         triggerAuthExpiry();
-        return;
+        return null;
       }
 
-      if (nextStatus) setStatus(nextStatus);
+      const terminalSuccess = isTerminalSuccess(rawStatusText);
+      const terminalFailure = isTerminalFailure(rawStatusText);
+      const terminal = terminalSuccess || terminalFailure;
+
+      const retryActive =
+        !terminal &&
+        (isRetrySignal(rawStatusText, rawMsg) ||
+          isRetrySignal(rawStatusText, rawErr) ||
+          Number(data.attempt) > 1);
+
+      if (canonicalStatus) {
+        setStatus(retryActive ? 'PROCESSING' : canonicalStatus);
+      }
+      setIsRetrying(retryActive);
+
+      if (retryActive) {
+        setStageMessage('Still working on your resume — finalizing details...');
+      } else if (rawMsg) {
+        const cleaned = sanitizeStageMessage(rawMsg);
+        if (cleaned) setStageMessage(cleaned);
+      }
+
       if (Array.isArray(data.nodeProgress)) {
-        setNodeProgress(data.nodeProgress);
+        setNodeProgress(sanitizeNodeSteps(data.nodeProgress));
       } else if (data.node || data.nodeId || data.label) {
         const key = data.node || data.nodeId || data.label;
+        const cleanedLabel = sanitizeStageMessage(data.label || data.name || data.node, key);
+        const entry = { ...data, label: cleanedLabel };
         setNodeProgress((prev) => {
           const idx = prev.findIndex((item) => (item.node || item.nodeId || item.label) === key);
-          if (idx === -1) return [...prev, data];
+          if (idx === -1) return [...prev, entry];
           const next = [...prev];
-          next[idx] = { ...next[idx], ...data };
+          next[idx] = { ...next[idx], ...entry };
           return next;
         });
       }
 
       if (data.metrics) setMetrics(data.metrics);
       if (data.result !== undefined) setResult(data.result);
-      if (rawErr) setError(rawErr);
-      setJobData((prev) => ({ ...(prev || {}), ...data }));
+      if (terminalFailure && rawErr) setError(rawErr);
+      setJobData((prev) => ({ ...(prev || {}), ...data, status: canonicalStatus || prev?.status }));
 
-      if (nextStatus && TERMINAL_STATUSES.has(nextStatus) && !finalizedRef.current) {
+      if (terminal && !finalizedRef.current) {
         finalizedRef.current = true;
+        setIsRetrying(false);
         if (startRef.current) {
           setElapsedMs(data.metrics?.totalDurationMs || Date.now() - startRef.current);
         }
         stopTimers();
-        if (nextStatus === 'COMPLETED' && onCompleteRef.current) {
-          onCompleteRef.current(data);
-        } else if (nextStatus === 'FAILED' && onFailRef.current) {
-          onFailRef.current(data);
+        if (terminalSuccess && onCompleteRef.current) {
+          onCompleteRef.current({ ...data, status: 'COMPLETED' });
+        } else if (terminalFailure && onFailRef.current) {
+          onFailRef.current({ ...data, status: 'FAILED' });
         }
+      }
+
+      return canonicalStatus || null;
+    };
+
+    const pollOnce = async () => {
+      if (cancelled || finalizedRef.current) return null;
+      try {
+        const payload = await toolsApi.getJob(jobId);
+        return applyPayload(payload);
+      } catch (err) {
+        if (err?.isAuthExpired || isAuthExpirySignal(err?.status, err?.message, err?.code)) {
+          forceClose();
+          triggerAuthExpiry();
+          return 'AUTH_EXPIRED';
+        }
+        if (!cancelled && err?.status === 404 && !finalizedRef.current) {
+          finalizedRef.current = true;
+          setIsRetrying(false);
+          setError(err.message || 'Job not found');
+          setStatus('FAILED');
+          stopTimers();
+          if (onFailRef.current) {
+            onFailRef.current({ error: err.message || 'Job not found' });
+          }
+          return 'FAILED';
+        }
+        return null;
       }
     };
 
     const startPolling = () => {
       if (cancelled || pollTimer || finalizedRef.current) return;
+      closeSource();
       setTransport('polling');
-
-      const pollOnce = async () => {
-        if (cancelled || finalizedRef.current) return;
-        try {
-          const payload = await toolsApi.getJob(jobId);
-          applyPayload(payload);
-        } catch (err) {
-          if (err?.isAuthExpired || isAuthExpirySignal(err?.status, err?.message, err?.code)) {
-            forceClose();
-            triggerAuthExpiry();
-            return;
-          }
-          if (!cancelled && err.status === 404) {
-            finalizedRef.current = true;
-            setError(err.message || 'Job not found');
-            setStatus('FAILED');
-            stopTimers();
-          }
-        }
-      };
-
       pollOnce();
-      pollTimer = setInterval(pollOnce, 2500);
+      pollTimer = setInterval(() => {
+        pollOnce();
+      }, POLL_INTERVAL_MS);
     };
 
     const handleMessage = (event) => {
+      if (cancelled || finalizedRef.current) return;
       try {
         const parsed = JSON.parse(event.data);
-        applyPayload(parsed);
+        reconnectAttempt = 0;
+        const eventName = normalizeStatus(event?.type);
+        if (
+          parsed &&
+          typeof parsed === 'object' &&
+          !parsed.status &&
+          (isTerminalStatus(eventName) || eventName === 'progress' || eventName === 'retry')
+        ) {
+          applyPayload({ ...parsed, status: eventName });
+        } else if (
+          parsed &&
+          typeof parsed === 'object' &&
+          isTerminalStatus(eventName) &&
+          !isTerminalStatus(parsed.status)
+        ) {
+          applyPayload({ ...parsed, status: eventName });
+        } else {
+          applyPayload(parsed);
+        }
       } catch {
         return;
       }
     };
 
-    if (typeof EventSource !== 'undefined') {
+    const connectSse = () => {
+      if (cancelled || finalizedRef.current || typeof EventSource === 'undefined') {
+        startPolling();
+        return;
+      }
+      closeSource();
+      setTransport('sse');
       try {
         source = new EventSource(toolsApi.getJobStreamUrl(jobId), { withCredentials: true });
         source.onmessage = handleMessage;
         source.addEventListener('snapshot', handleMessage);
         source.addEventListener('node', handleMessage);
         source.addEventListener('progress', handleMessage);
+        source.addEventListener('retry', handleMessage);
         source.addEventListener('complete', handleMessage);
+        source.addEventListener('completed', handleMessage);
+        source.addEventListener('done', handleMessage);
         source.addEventListener('failed', handleMessage);
-        source.onerror = () => {
-          if (source) {
-            source.close();
-            source = null;
+        source.addEventListener('error', (event) => {
+          if (event?.data) {
+            handleMessage(event);
           }
-          if (!cancelled && !finalizedRef.current) {
+        });
+        source.onerror = async () => {
+          closeSource();
+          if (cancelled || finalizedRef.current || checkingAfterDrop) return;
+          checkingAfterDrop = true;
+          const serverStatus = await pollOnce();
+          checkingAfterDrop = false;
+          if (cancelled || finalizedRef.current || serverStatus === 'AUTH_EXPIRED') return;
+          if (serverStatus && isTerminalStatus(serverStatus)) return;
+
+          if (reconnectAttempt < RECONNECT_DELAYS_MS.length) {
+            const delay = RECONNECT_DELAYS_MS[reconnectAttempt];
+            reconnectAttempt += 1;
+            if (reconnectTimer) clearTimeout(reconnectTimer);
+            reconnectTimer = setTimeout(() => {
+              reconnectTimer = null;
+              if (!cancelled && !finalizedRef.current) {
+                connectSse();
+              }
+            }, delay);
+          } else {
             startPolling();
           }
         };
       } catch {
         startPolling();
       }
-    } else {
-      startPolling();
-    }
+    };
+
+    connectSse();
 
     return () => {
       cancelled = true;
@@ -219,10 +343,12 @@ export function useJobStream(jobId, { onComplete, onFail } = {}) {
     metrics,
     result,
     error,
+    stageMessage,
+    isRetrying,
     elapsedMs,
     transport,
     jobData,
-    isRunning: Boolean(jobId && status && !TERMINAL_STATUSES.has(status)),
+    isRunning: Boolean(jobId && status && !isTerminalStatus(status)),
     reset,
   };
 }
