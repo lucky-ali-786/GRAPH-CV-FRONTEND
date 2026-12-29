@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Pencil,
@@ -18,13 +18,16 @@ import {
   Maximize2,
   Loader2,
   AlertCircle,
+  LogOut,
 } from 'lucide-react';
 import { profileApi, resumesApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useJobStream } from '../hooks/useJobStream';
+import { useJobQueue } from '../context/JobQueueContext';
 import { useToast } from '../components/ui/ToastProvider';
 import { ProfileSkeleton } from '../components/ui/Skeleton';
 import ResumeProcessingStage from '../components/ui/ResumeProcessingStage';
+import SignOutDialog from '../components/ui/SignOutDialog';
 import {
   SKILL_CATEGORIES,
   groupSkillsByCategory,
@@ -41,14 +44,17 @@ function ExtractionWatcher({ resumeId, jobId, onComplete, onFail }) {
 
   return (
     <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#3ECF8E]/12 border border-[#3ECF8E]/30 font-mono text-[10px] text-[#3ECF8E] whitespace-nowrap">
-      <span>Scanning Skills...</span>
+      <Loader2 size={10} className="animate-spin" />
+      <span>Processing skills...</span>
     </span>
   );
 }
 
 export default function ProfilePage() {
-  const { user: authUser, setUser } = useAuth();
+  const { user: authUser, setUser, logout } = useAuth();
+  const { enqueueJob } = useJobQueue();
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   const [profileUser, setProfileUser] = useState(authUser);
   const [resumes, setResumes] = useState([]);
@@ -56,8 +62,11 @@ export default function ProfilePage() {
   const [loadError, setLoadError] = useState('');
 
   const [editingProfile, setEditingProfile] = useState(false);
-  const [profileForm, setProfileForm] = useState({ name: '', username: '' });
+  const [profileName, setProfileName] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadFile, setUploadFile] = useState(null);
@@ -87,18 +96,17 @@ export default function ProfilePage() {
         try {
           const listData = await resumesApi.listResumes();
           fetchedResumes = Array.isArray(listData) ? listData : listData?.resumes || [];
-        } catch {
+        } catch (listErr) {
+          if (listErr?.isAuthExpired) return;
           fetchedResumes = [];
         }
       }
       setProfileUser(fetchedUser);
       setResumes(fetchedResumes);
-      setProfileForm({
-        name: fetchedUser?.name || '',
-        username: fetchedUser?.username || '',
-      });
+      setProfileName(fetchedUser?.name || '');
       if (fetchedUser) setUser(fetchedUser);
     } catch (err) {
+      if (err?.isAuthExpired) return;
       if (!silent) setLoadError(err.message || 'Failed to load profile.');
     } finally {
       if (!silent) setLoading(false);
@@ -117,57 +125,54 @@ export default function ProfilePage() {
         return next;
       });
       await loadProfile({ silent: true });
-      toast({
-        title: 'Skills extracted',
-        description: 'Profile Skills refreshed from your uploaded resume.',
-        tone: 'success',
-      });
     },
-    [loadProfile, toast]
+    [loadProfile]
   );
 
-  const handleExtractionFail = useCallback(
-    (resumeId, data) => {
-      setActiveExtractJobs((prev) => {
-        const next = { ...prev };
-        delete next[resumeId];
-        return next;
-      });
-      setResumes((prev) =>
-        prev.map((item) =>
-          item._id === resumeId ? { ...item, extractionStatus: 'FAILED' } : item
-        )
-      );
-      toast({
-        title: 'Skill extraction failed',
-        description: data?.error || 'Use Retry on the resume card to try again.',
-        tone: 'error',
-      });
-    },
-    [toast]
-  );
+  const handleExtractionFail = useCallback((resumeId) => {
+    setActiveExtractJobs((prev) => {
+      const next = { ...prev };
+      delete next[resumeId];
+      return next;
+    });
+    setResumes((prev) =>
+      prev.map((item) =>
+        item._id === resumeId ? { ...item, extractionStatus: 'FAILED' } : item
+      )
+    );
+  }, []);
 
   const handleSaveProfile = async (event) => {
     event.preventDefault();
-    if (!profileForm.name.trim()) {
+    if (!profileName.trim()) {
       toast({ title: 'Name is required', tone: 'warning' });
       return;
     }
     setSavingProfile(true);
     try {
-      const updated = await profileApi.updateProfile({
-        name: profileForm.name.trim(),
-        username: profileForm.username.trim(),
-      });
+      const updated = await profileApi.updateProfile({ name: profileName.trim() });
       const nextUser = updated?.user || updated;
       setProfileUser((prev) => ({ ...(prev || {}), ...nextUser }));
       setUser({ ...(profileUser || {}), ...nextUser });
       setEditingProfile(false);
       toast({ title: 'Profile updated', tone: 'success' });
     } catch (err) {
-      toast({ title: 'Update failed', description: err.message, tone: 'error' });
+      if (!err?.isAuthExpired) {
+        toast({ title: 'Update failed', description: err.message, tone: 'error' });
+      }
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const handleConfirmSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await logout();
+      setSignOutOpen(false);
+      navigate('/', { replace: true });
+    } finally {
+      setSigningOut(false);
     }
   };
 
@@ -178,30 +183,41 @@ export default function ProfilePage() {
       setUploadError('Choose a JPEG, PNG, or WebP resume image.');
       return;
     }
+    const chosenFile = uploadFile;
+    const chosenName = uploadName.trim();
     setUploading(true);
     try {
-      const res = await resumesApi.uploadResume(uploadFile, uploadName.trim() || undefined);
+      const res = await resumesApi.uploadResume(chosenFile, chosenName || undefined);
       const created = res?.resume || res;
       const jobId = res?.jobId || created?.extractionJobId;
       if (created?._id) {
         setResumes((prev) => [created, ...prev]);
         if (jobId) {
           setActiveExtractJobs((prev) => ({ ...prev, [created._id]: jobId }));
+          enqueueJob({
+            jobId,
+            type: 'resume-skill-extract',
+            label: 'Skill Scan',
+            resumeId: created._id,
+            resumeName: created.name || chosenName || chosenFile.name,
+            route: '/profile',
+          });
         }
       } else {
         await loadProfile({ silent: true });
       }
       setUploadFile(null);
       setUploadName('');
-      setUploadOpen(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
       toast({
-        title: 'Resume added to Vault',
-        description: 'Extracting skills in the background only.',
+        title: 'Resume queued in Vault',
+        description: 'Processing skills in the background. You can upload another resume right away.',
         tone: 'info',
       });
     } catch (err) {
-      setUploadError(err.message || 'Upload failed.');
+      if (!err?.isAuthExpired) {
+        setUploadError(err.message || 'Upload failed.');
+      }
     } finally {
       setUploading(false);
     }
@@ -221,7 +237,9 @@ export default function ProfilePage() {
       setRenamingId(null);
       toast({ title: 'Resume renamed', tone: 'success' });
     } catch (err) {
-      toast({ title: 'Rename failed', description: err.message, tone: 'error' });
+      if (!err?.isAuthExpired) {
+        toast({ title: 'Rename failed', description: err.message, tone: 'error' });
+      }
     }
   };
 
@@ -232,11 +250,14 @@ export default function ProfilePage() {
       setConfirmDeleteId(null);
       toast({ title: 'Resume deleted', tone: 'success' });
     } catch (err) {
-      toast({ title: 'Delete failed', description: err.message, tone: 'error' });
+      if (!err?.isAuthExpired) {
+        toast({ title: 'Delete failed', description: err.message, tone: 'error' });
+      }
     }
   };
 
   const handleRetryExtraction = async (resumeId) => {
+    const target = resumes.find((item) => item._id === resumeId);
     try {
       const res = await resumesApi.reExtractSkills(resumeId);
       const jobId = res?.jobId;
@@ -245,10 +266,20 @@ export default function ProfilePage() {
       );
       if (jobId) {
         setActiveExtractJobs((prev) => ({ ...prev, [resumeId]: jobId }));
+        enqueueJob({
+          jobId,
+          type: 'resume-skill-extract',
+          label: 'Skill Scan',
+          resumeId,
+          resumeName: target?.name || 'Resume',
+          route: '/profile',
+        });
       }
-      toast({ title: 'Re-extracting skills', tone: 'info' });
+      toast({ title: 'Skill scan queued', tone: 'info' });
     } catch (err) {
-      toast({ title: 'Retry failed', description: err.message, tone: 'error' });
+      if (!err?.isAuthExpired) {
+        toast({ title: 'Retry failed', description: err.message, tone: 'error' });
+      }
     }
   };
 
@@ -270,7 +301,9 @@ export default function ProfilePage() {
       setNewSkillName('');
       toast({ title: 'Skill added', tone: 'success' });
     } catch (err) {
-      toast({ title: 'Could not add skill', description: err.message, tone: 'error' });
+      if (!err?.isAuthExpired) {
+        toast({ title: 'Could not add skill', description: err.message, tone: 'error' });
+      }
     } finally {
       setAddingSkill(false);
     }
@@ -287,7 +320,9 @@ export default function ProfilePage() {
       toast({ title: `Removed ${skillName}`, tone: 'info' });
     } catch (err) {
       setProfileUser((prev) => ({ ...(prev || {}), skills: previous }));
-      toast({ title: 'Failed to remove skill', description: err.message, tone: 'error' });
+      if (!err?.isAuthExpired) {
+        toast({ title: 'Failed to remove skill', description: err.message, tone: 'error' });
+      }
     }
   };
 
@@ -298,7 +333,7 @@ export default function ProfilePage() {
   if (loadError) {
     return (
       <div className="glass-card rounded-2xl p-10 text-center flex flex-col items-center gap-3">
-        <AlertCircle size={20} strokeWidth={1.65} className="text-rose-400" />
+        <AlertCircle size={20} strokeWidth={1.75} className="text-rose-400" />
         <p className="text-sm text-[#EDEDED]">{loadError}</p>
         <button
           type="button"
@@ -313,16 +348,14 @@ export default function ProfilePage() {
 
   const userSkills = profileUser?.skills || [];
   const groupedSkills = groupSkillsByCategory(userSkills);
-  const displayUsername =
-    profileUser?.username || (profileUser?.email ? profileUser.email.split('@')[0] : 'user');
-  const initials = (profileUser?.name || displayUsername)
+  const displayName =
+    profileUser?.name || (profileUser?.email ? profileUser.email.split('@')[0] : 'Account');
+  const initials = displayName
     .split(/\s+/)
     .map((part) => part[0])
     .join('')
     .slice(0, 2)
     .toUpperCase();
-
-  const hasActiveExtraction = Object.keys(activeExtractJobs).length > 0;
 
   return (
     <div className="flex flex-col gap-8">
@@ -334,20 +367,17 @@ export default function ProfilePage() {
             </div>
             <div className="min-w-0">
               <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.03em] text-[#EDEDED] truncate">
-                {profileUser?.name || displayUsername}
+                {displayName}
               </h1>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#8E9994] mt-1">
-                <span className="font-mono text-[#EDEDED]">@{displayUsername}</span>
-                <span aria-hidden="true">·</span>
-                <span className="truncate">{profileUser?.email}</span>
-              </div>
+              {profileUser?.email && (
+                <p className="font-mono text-xs text-[#8E9994] mt-1 truncate">
+                  {profileUser.email}
+                </p>
+              )}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <span className="h-8 px-3 rounded-lg glass-well inline-flex items-center font-mono text-xs tabular-nums text-[#3ECF8E]">
-              {profileUser?.isPro ? 'PRO' : `${profileUser?.credits ?? 0} Credits`}
-            </span>
             <span className="h-8 px-3 rounded-lg glass-well inline-flex items-center font-mono text-xs tabular-nums text-[#8E9994]">
               {resumes.length} {resumes.length === 1 ? 'Resume' : 'Resumes'}
             </span>
@@ -356,8 +386,16 @@ export default function ProfilePage() {
               onClick={() => setEditingProfile((prev) => !prev)}
               className="h-8 px-3 rounded-lg bg-[#18201D] border border-white/[0.1] hover:border-[#3ECF8E]/30 text-xs font-medium text-[#EDEDED] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              <Pencil size={12} strokeWidth={1.65} />
+              <Pencil size={12} strokeWidth={1.75} />
               <span>{editingProfile ? 'Cancel' : 'Edit Profile'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSignOutOpen(true)}
+              className="h-8 px-3 rounded-lg bg-rose-500/10 border border-rose-500/25 hover:bg-rose-500/18 text-xs font-medium text-rose-400 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <LogOut size={12} strokeWidth={1.75} />
+              <span>Sign Out</span>
             </button>
           </div>
         </div>
@@ -370,36 +408,28 @@ export default function ProfilePage() {
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.18 }}
               onSubmit={handleSaveProfile}
-              className="pt-4 border-t border-white/[0.06] grid grid-cols-1 sm:grid-cols-3 gap-3 items-end"
+              className="pt-4 border-t border-white/[0.06] flex flex-col sm:flex-row gap-3 sm:items-end"
             >
-              <div className="flex flex-col gap-1">
-                <label className="font-mono text-[10.5px] uppercase tracking-wider text-[#5C6963]">
+              <div className="flex-1 flex flex-col gap-1">
+                <label
+                  htmlFor="profile-name-input"
+                  className="font-mono text-[10.5px] uppercase tracking-wider text-[#5C6963]"
+                >
                   Name
                 </label>
                 <input
+                  id="profile-name-input"
                   type="text"
                   required
-                  value={profileForm.name}
-                  onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                  value={profileName}
+                  onChange={(e) => setProfileName(e.target.value)}
                   className="glass-well h-10 rounded-xl px-3 text-sm text-[#EDEDED] focus:border-[#3ECF8E]/40 focus:outline-none"
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="font-mono text-[10.5px] uppercase tracking-wider text-[#5C6963]">
-                  Username
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={profileForm.username}
-                  onChange={(e) => setProfileForm({ ...profileForm, username: e.target.value })}
-                  className="glass-well h-10 rounded-xl px-3 text-sm font-mono text-[#EDEDED] focus:border-[#3ECF8E]/40 focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="h-10 px-4 rounded-xl bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
+                className="h-10 px-5 rounded-xl bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-colors shrink-0"
               >
                 {savingProfile ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} strokeWidth={2.2} />}
                 <span>Save Changes</span>
@@ -414,7 +444,7 @@ export default function ProfilePage() {
           <div>
             <h2 className="text-xl font-semibold tracking-[-0.02em] text-[#EDEDED]">My Resumes</h2>
             <p className="text-xs text-[#8E9994] mt-0.5">
-              Uploading extracts skills only. Run ATS, Enhancer, or LaTeX Import when ready.
+              Upload multiple resumes anytime — skills extract in the background without blocking your workspace.
             </p>
           </div>
           <button
@@ -423,7 +453,7 @@ export default function ProfilePage() {
             className="h-9 px-4 rounded-xl bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <Upload size={14} strokeWidth={1.8} />
-            <span>Upload Resume</span>
+            <span>{uploadOpen ? 'Hide Uploader' : 'Upload Resume'}</span>
           </button>
         </div>
 
@@ -472,21 +502,21 @@ export default function ProfilePage() {
                     className="flex-1 h-10 px-4 rounded-xl bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
                   >
                     {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={13} strokeWidth={1.8} />}
-                    <span>Save &amp; Extract</span>
+                    <span>{uploading ? 'Queuing...' : 'Queue Upload'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setUploadOpen(false)}
-                    aria-label="Cancel upload"
+                    aria-label="Close uploader"
                     className="h-10 w-10 rounded-xl glass-well flex items-center justify-center text-[#8E9994] hover:text-[#EDEDED] cursor-pointer"
                   >
-                    <X size={15} strokeWidth={1.65} />
+                    <X size={15} strokeWidth={1.75} />
                   </button>
                 </div>
               </div>
               {uploadError && (
                 <p className="text-xs text-rose-400 flex items-center gap-1.5">
-                  <AlertCircle size={13} strokeWidth={1.65} />
+                  <AlertCircle size={13} strokeWidth={1.75} />
                   <span>{uploadError}</span>
                 </p>
               )}
@@ -494,20 +524,12 @@ export default function ProfilePage() {
           )}
         </AnimatePresence>
 
-        {hasActiveExtraction && (
-          <ResumeProcessingStage
-            variant="skill-extract"
-            status="ACTIVE"
-            defaultSteps={['Reading Resume', 'Finding Skills', 'Saving to Profile']}
-          />
-        )}
-
         {resumes.length === 0 ? (
           <div className="glass-card rounded-2xl p-12 text-center flex flex-col items-center gap-3">
-            <FileImage size={24} strokeWidth={1.65} className="text-[#5C6963]" />
+            <FileImage size={24} strokeWidth={1.75} className="text-[#5C6963]" />
             <p className="text-sm text-[#EDEDED]">No resumes uploaded yet.</p>
             <p className="text-xs text-[#8E9994] max-w-sm">
-              Upload your first resume image to auto-extract skills and unlock one-click ATS evaluation, enhancement, and LaTeX patching.
+              Upload your first resume image to extract skills and unlock ATS evaluation, enhancement, and LaTeX PDF export.
             </p>
           </div>
         ) : (
@@ -517,7 +539,7 @@ export default function ProfilePage() {
               const liveJobId = activeExtractJobs[id];
               const extractionStatus = String(resume.extractionStatus || 'READY').toUpperCase();
               const isExtracting = Boolean(liveJobId) || (extractionStatus !== 'READY' && extractionStatus !== 'FAILED');
-              const latexReady = String(resume.latexStatus || '').toUpperCase() === 'READY';
+              const latexReady = String(resume.latexStatus || '').toUpperCase() === 'READY' || Boolean(resume.hasLatex);
               const skillCount = getSkillCount(resume);
 
               return (
@@ -539,10 +561,10 @@ export default function ProfilePage() {
                             referrerPolicy="no-referrer"
                           />
                         ) : (
-                          <FileImage size={24} strokeWidth={1.65} className="text-[#5C6963]" />
+                          <FileImage size={24} strokeWidth={1.75} className="text-[#5C6963]" />
                         )}
                         <span className="absolute right-2 top-2 h-7 w-7 rounded-lg bg-[#0A0D0C]/85 border border-white/[0.12] flex items-center justify-center text-[#EDEDED] opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Maximize2 size={12} strokeWidth={1.65} />
+                          <Maximize2 size={12} strokeWidth={1.75} />
                         </span>
                       </button>
                     )}
@@ -586,7 +608,7 @@ export default function ProfilePage() {
                             }}
                             className="h-7 w-7 rounded-lg bg-[#18201D] hover:border-[#3ECF8E]/30 border border-transparent flex items-center justify-center text-[#8E9994] hover:text-[#EDEDED] cursor-pointer transition-colors"
                           >
-                            <Pencil size={12} strokeWidth={1.65} />
+                            <Pencil size={12} strokeWidth={1.75} />
                           </button>
                           <button
                             type="button"
@@ -594,7 +616,7 @@ export default function ProfilePage() {
                             onClick={() => setConfirmDeleteId(confirmDeleteId === id ? null : id)}
                             className="h-7 w-7 rounded-lg bg-[#18201D] hover:bg-rose-500/15 flex items-center justify-center text-[#8E9994] hover:text-rose-400 cursor-pointer transition-colors"
                           >
-                            <Trash2 size={12} strokeWidth={1.65} />
+                            <Trash2 size={12} strokeWidth={1.75} />
                           </button>
 
                           {confirmDeleteId === id && (
@@ -645,8 +667,9 @@ export default function ProfilePage() {
                         Skills Ready · {skillCount}
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 font-mono text-[10px] text-amber-400">
-                        Scanning Skills...
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 font-mono text-[10px] text-amber-400">
+                        <Loader2 size={10} className="animate-spin" />
+                        <span>Processing skills...</span>
                       </span>
                     )}
 
@@ -657,7 +680,7 @@ export default function ProfilePage() {
                           : 'bg-[#070A09] border-white/[0.08] text-[#8E9994]'
                       }`}
                     >
-                      {latexReady ? 'Ready to Edit' : 'Not Imported'}
+                      {latexReady ? 'LaTeX Ready' : 'Not Converted'}
                     </span>
                   </div>
 
@@ -666,28 +689,28 @@ export default function ProfilePage() {
                       to={`/evaluate?resumeId=${encodeURIComponent(id)}`}
                       className="h-8 rounded-lg glass-well hover:border-[#3ECF8E]/30 text-[11.5px] font-medium text-[#EDEDED] inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
-                      <ScanSearch size={12} strokeWidth={1.65} className="text-[#3ECF8E]" />
+                      <ScanSearch size={12} strokeWidth={1.75} className="text-[#3ECF8E]" />
                       <span>ATS Score</span>
                     </Link>
                     <Link
                       to={`/enhance?resumeId=${encodeURIComponent(id)}`}
                       className="h-8 rounded-lg glass-well hover:border-[#3ECF8E]/30 text-[11.5px] font-medium text-[#EDEDED] inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
-                      <Sparkles size={12} strokeWidth={1.65} className="text-[#3ECF8E]" />
+                      <Sparkles size={12} strokeWidth={1.75} className="text-[#3ECF8E]" />
                       <span>Enhance</span>
                     </Link>
                     <Link
                       to={`/latex?resumeId=${encodeURIComponent(id)}`}
                       className="h-8 rounded-lg glass-well hover:border-[#3ECF8E]/30 text-[11.5px] font-medium text-[#EDEDED] inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
-                      <FileCode2 size={12} strokeWidth={1.65} className="text-[#3ECF8E]" />
-                      <span>LaTeX Editor</span>
+                      <FileCode2 size={12} strokeWidth={1.75} className="text-[#3ECF8E]" />
+                      <span>LaTeX Studio</span>
                     </Link>
                     <Link
                       to={`/roast?resumeId=${encodeURIComponent(id)}`}
                       className="h-8 rounded-lg glass-well hover:border-[#3ECF8E]/30 text-[11.5px] font-medium text-[#EDEDED] inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
-                      <Flame size={12} strokeWidth={1.65} className="text-amber-400" />
+                      <Flame size={12} strokeWidth={1.75} className="text-amber-400" />
                       <span>Roast</span>
                     </Link>
                   </div>
@@ -705,7 +728,7 @@ export default function ProfilePage() {
               Profile Skills
             </h2>
             <p className="text-xs text-[#8E9994] mt-0.5">
-              Populated automatically from resume uploads and reused across JD Enhancer and LaTeX patching.
+              Populated automatically from resume uploads and reused across ATS scoring and JD enhancement.
             </p>
           </div>
 
@@ -829,7 +852,7 @@ export default function ProfilePage() {
                       aria-label="Close preview"
                       className="h-8 w-8 rounded-lg bg-[#18201D] border border-white/[0.08] flex items-center justify-center text-[#8E9994] hover:text-[#EDEDED] cursor-pointer"
                     >
-                      <X size={15} strokeWidth={1.65} />
+                      <X size={15} strokeWidth={1.75} />
                     </button>
                   </div>
                   <div className="p-4 overflow-y-auto bg-[#070A09] flex items-center justify-center">
@@ -846,6 +869,13 @@ export default function ProfilePage() {
           </AnimatePresence>,
           document.body
         )}
+
+      <SignOutDialog
+        isOpen={signOutOpen}
+        onClose={() => setSignOutOpen(false)}
+        onConfirm={handleConfirmSignOut}
+        isLoading={signingOut}
+      />
     </div>
   );
 }

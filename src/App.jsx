@@ -1,7 +1,8 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { JobQueueProvider } from './context/JobQueueContext';
 import { ToastProvider } from './components/ui/ToastProvider';
 import AppLayout from './components/layout/AppLayout';
 import LandingPage from './pages/LandingPage';
@@ -14,6 +15,20 @@ import EnhancerPage from './pages/EnhancerPage';
 import LatexEditorPage from './pages/LatexEditorPage';
 import RoasterPage from './pages/RoasterPage';
 import HistoryPage from './pages/HistoryPage';
+
+function AuthExpiryNavigator() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const handleExpiry = () => {
+      navigate('/login', { replace: true });
+    };
+    window.addEventListener('graphcv:auth-expired', handleExpiry);
+    return () => window.removeEventListener('graphcv:auth-expired', handleExpiry);
+  }, [navigate]);
+
+  return null;
+}
 
 function AuthLoadingShell() {
   return (
@@ -41,8 +56,9 @@ function AuthLoadingShell() {
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <AuthLoadingShell />;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
   return children;
 }
 
@@ -51,38 +67,41 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <ToastProvider>
         <AuthProvider>
-          <BrowserRouter>
-            <Routes>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/contact" element={<ContactPage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/signup" element={<SignupPage />} />
-              <Route path="/register" element={<SignupPage />} />
+          <JobQueueProvider>
+            <BrowserRouter>
+              <AuthExpiryNavigator />
+              <Routes>
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/contact" element={<ContactPage />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/signup" element={<SignupPage />} />
+                <Route path="/register" element={<SignupPage />} />
 
-              <Route
-                element={
-                  <ProtectedRoute>
-                    <AppLayout />
-                  </ProtectedRoute>
-                }
-              >
-                <Route path="/profile" element={<ProfilePage />} />
-                <Route path="/evaluate" element={<AtsEvaluatorPage />} />
-                <Route path="/enhance" element={<EnhancerPage />} />
-                <Route path="/latex" element={<LatexEditorPage />} />
-                <Route path="/roast" element={<RoasterPage />} />
-                <Route path="/history" element={<HistoryPage />} />
-              </Route>
+                <Route
+                  element={
+                    <ProtectedRoute>
+                      <AppLayout />
+                    </ProtectedRoute>
+                  }
+                >
+                  <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/evaluate" element={<AtsEvaluatorPage />} />
+                  <Route path="/enhance" element={<EnhancerPage />} />
+                  <Route path="/latex" element={<LatexEditorPage />} />
+                  <Route path="/roast" element={<RoasterPage />} />
+                  <Route path="/history" element={<HistoryPage />} />
+                </Route>
 
-              <Route path="/ats-match" element={<Navigate to="/evaluate" replace />} />
-              <Route path="/enhancer" element={<Navigate to="/enhance" replace />} />
-              <Route path="/roaster" element={<Navigate to="/roast" replace />} />
-              <Route path="/resume-builder" element={<Navigate to="/latex" replace />} />
-              <Route path="/dashboard" element={<Navigate to="/history" replace />} />
-              <Route path="/my-resumes" element={<Navigate to="/profile" replace />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </BrowserRouter>
+                <Route path="/ats-match" element={<Navigate to="/evaluate" replace />} />
+                <Route path="/enhancer" element={<Navigate to="/enhance" replace />} />
+                <Route path="/roaster" element={<Navigate to="/roast" replace />} />
+                <Route path="/resume-builder" element={<Navigate to="/latex" replace />} />
+                <Route path="/dashboard" element={<Navigate to="/history" replace />} />
+                <Route path="/my-resumes" element={<Navigate to="/profile" replace />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </BrowserRouter>
+          </JobQueueProvider>
         </AuthProvider>
       </ToastProvider>
     </MotionConfig>

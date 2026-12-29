@@ -1,15 +1,30 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { authApi, setAccessToken } from '../services/api';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import {
+  authApi,
+  setAccessToken,
+  clearAllAuthStorage,
+  setUnauthorizedHandler,
+  resetAuthExpiryGuard,
+} from '../services/api';
+import { closeAllJobStreams } from '../hooks/useJobStream';
 import { extractAuthPayload } from '../lib/formatters';
+import { useToast } from '../components/ui/ToastProvider';
 
 const USER_STORAGE_KEY = 'graphcv_user';
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const { toast } = useToast();
   const [user, setUserState] = useState(null);
   const [loading, setLoading] = useState(true);
+  const userRef = useRef(null);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   const persistUser = useCallback((nextUser) => {
+    userRef.current = nextUser || null;
     setUserState(nextUser || null);
     try {
       if (nextUser) {
@@ -22,6 +37,34 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const clearAuthState = useCallback(() => {
+    closeAllJobStreams();
+    clearAllAuthStorage();
+    userRef.current = null;
+    setUserState(null);
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(({ silent } = {}) => {
+      const hadActiveUser = Boolean(userRef.current);
+      clearAuthState();
+      if (!silent) {
+        toast({
+          title: 'Session expired. Please sign in again.',
+          tone: 'warning',
+        });
+      }
+      if (typeof window !== 'undefined') {
+        const path = window.location.pathname;
+        const onAuthRoute = path === '/login' || path === '/register' || path === '/signup';
+        if (!onAuthRoute && (hadActiveUser || !silent)) {
+          window.dispatchEvent(new CustomEvent('graphcv:auth-expired'));
+        }
+      }
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [clearAuthState, toast]);
+
   const refreshUser = useCallback(async () => {
     try {
       const payload = await authApi.getCurrentUser();
@@ -30,15 +73,13 @@ export function AuthProvider({ children }) {
         persistUser(fetchedUser);
         return fetchedUser;
       }
-      persistUser(null);
-      setAccessToken(null);
+      clearAuthState();
       return null;
     } catch {
-      persistUser(null);
-      setAccessToken(null);
+      clearAuthState();
       return null;
     }
-  }, [persistUser]);
+  }, [persistUser, clearAuthState]);
 
   useEffect(() => {
     let active = true;
@@ -46,7 +87,9 @@ export function AuthProvider({ children }) {
       try {
         const stored = localStorage.getItem(USER_STORAGE_KEY);
         if (stored && active) {
-          setUserState(JSON.parse(stored));
+          const parsed = JSON.parse(stored);
+          userRef.current = parsed;
+          setUserState(parsed);
         }
       } catch {
         setUserState(null);
@@ -63,6 +106,7 @@ export function AuthProvider({ children }) {
   const login = useCallback(
     async ({ email, password }) => {
       try {
+        resetAuthExpiryGuard();
         const payload = await authApi.login({ email, password });
         const { user: loggedInUser, token } = extractAuthPayload(payload);
         if (token) setAccessToken(token);
@@ -81,39 +125,35 @@ export function AuthProvider({ children }) {
     [persistUser, refreshUser]
   );
 
-  const register = useCallback(async ({ name, username, email, password }) => {
-    try {
-      await authApi.register({ name, username, email, password });
-      return { success: true };
-    } catch (err) {
-      return { success: false, message: err.message || 'Registration failed.' };
-    }
-  }, []);
+  const register = useCallback(
+    async ({ name, email, password }) => {
+      try {
+        resetAuthExpiryGuard();
+        const payload = await authApi.register({ name, email, password });
+        const { user: createdUser, token } = extractAuthPayload(payload);
+        if (token) setAccessToken(token);
+        if (createdUser) {
+          persistUser(createdUser);
+          return { success: true, user: createdUser, signedIn: true };
+        }
+        return { success: true, signedIn: false };
+      } catch (err) {
+        return { success: false, message: err.message || 'Registration failed.' };
+      }
+    },
+    [persistUser]
+  );
 
   const logout = useCallback(async () => {
     try {
       await authApi.logout();
     } catch {
-      return;
+      void 0;
     } finally {
-      setAccessToken(null);
-      persistUser(null);
+      clearAuthState();
+      resetAuthExpiryGuard();
     }
-  }, [persistUser]);
-
-  const updateCredits = useCallback((remainingCredits) => {
-    if (remainingCredits == null || !Number.isFinite(Number(remainingCredits))) return;
-    setUserState((prev) => {
-      if (!prev) return prev;
-      const updated = { ...prev, credits: Number(remainingCredits) };
-      try {
-        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updated));
-      } catch {
-        return updated;
-      }
-      return updated;
-    });
-  }, []);
+  }, [clearAuthState]);
 
   return (
     <AuthContext.Provider
@@ -124,7 +164,7 @@ export function AuthProvider({ children }) {
         register,
         logout,
         refreshUser,
-        updateCredits,
+        clearAuthState,
         setUser: persistUser,
       }}
     >

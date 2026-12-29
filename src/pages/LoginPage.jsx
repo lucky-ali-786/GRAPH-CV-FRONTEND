@@ -1,9 +1,20 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Mail, Lock, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import GraphCVLogo from '../components/brand/GraphCVLogo';
 import Footer from '../components/layout/Footer';
+
+const AUTH_PATHS = new Set(['/login', '/register', '/signup']);
+
+function resolvePostLoginPath(location) {
+  const raw = location.state?.from?.pathname;
+  if (typeof raw === 'string' && raw.startsWith('/') && !AUTH_PATHS.has(raw)) {
+    const search = location.state?.from?.search || '';
+    return `${raw}${search}`;
+  }
+  return '/';
+}
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -12,6 +23,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -20,7 +32,7 @@ export default function LoginPage() {
     const result = await login({ email: email.trim(), password });
     setLoading(false);
     if (result.success) {
-      navigate('/profile');
+      navigate(resolvePostLoginPath(location), { replace: true });
     } else {
       setError(result.message || 'Sign in failed.');
     }

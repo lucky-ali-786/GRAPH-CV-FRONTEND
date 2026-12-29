@@ -165,7 +165,7 @@ export default function LandingPage() {
                       Match Score
                     </span>
                     <span className="font-mono text-[11px] text-[#8E9994] tabular-nums">
-                      {isSkillActive ? '+6 pts patched' : 'Click a missing skill to patch'}
+                      {isSkillActive ? '+6 pts matched' : 'Toggle a missing skill to preview'}
                     </span>
                   </div>
                 </div>

@@ -39,8 +39,8 @@ const ATS_NODES = [
 ];
 
 const LATEX_STEPS = [
-  { id: 'ready', label: 'LaTeX Ready' },
-  { id: 'patched', label: 'Skills Patched · PDF Ready' },
+  { id: 'ready', label: 'LaTeX Compiled' },
+  { id: 'patched', label: 'Live PDF Preview Ready' },
 ];
 
 const FLOW_NODES = [
@@ -382,10 +382,10 @@ function LatexDeepDiveCard({ prefersReduced }) {
     >
       <div className="flex flex-col gap-1.5">
         <h3 className="font-sans text-[16px] font-semibold tracking-[-0.02em] text-[#EDEDED]">
-          LaTeX Studio &amp; Skill Patcher
+          LaTeX Studio &amp; Live PDF Preview
         </h3>
         <p className="font-sans text-[13.5px] leading-relaxed text-[#8E9994]">
-          Import any resume into clean editable LaTeX once, patch in missing skills with a click, and export .tex or PDF anytime.
+          Edit LaTeX side-by-side with a live PDF preview and export a clean PDF anytime.
         </p>
       </div>
 
@@ -393,7 +393,7 @@ function LatexDeepDiveCard({ prefersReduced }) {
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
           <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#EDEDED]">
             <FileCode2 size={12} strokeWidth={1.75} className="text-[#3ECF8E]" />
-            <span>resume-1.tex</span>
+            <span>LaTeX Source</span>
           </span>
           <div className="flex items-center gap-1.5">
             <motion.button
@@ -408,7 +408,7 @@ function LatexDeepDiveCard({ prefersReduced }) {
                   : 'bg-[#111614] border-white/[0.12] text-[#EDEDED] hover:border-[#3ECF8E]/40'
               }`}
             >
-              Patch Skills
+              Compile PDF
             </motion.button>
             <span
               className={`h-7 px-2.5 rounded-md border font-mono text-[10.5px] inline-flex items-center gap-1 transition-colors duration-200 ${
@@ -664,7 +664,7 @@ function FlowCard({ prefersReduced }) {
           One Connected Flow
         </h3>
         <p className="font-sans text-[13.5px] leading-relaxed text-[#8E9994]">
-          Score, rewrite, patch LaTeX, and export without juggling multiple tabs or tools.
+          Score, rewrite, edit LaTeX, and export clean PDFs without juggling multiple tabs or tools.
         </p>
       </div>
     </div>

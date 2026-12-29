@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Sparkles,
@@ -8,12 +8,11 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
-  Check,
   CheckCircle2,
+  Loader2,
 } from 'lucide-react';
 import { toolsApi } from '../services/api';
-import { useAuth } from '../context/AuthContext';
-import { useJobStream } from '../hooks/useJobStream';
+import { useJobQueue } from '../context/JobQueueContext';
 import { useToast } from '../components/ui/ToastProvider';
 import { parseBoldSegments } from '../lib/formatters';
 import ResumePicker from '../components/ui/ResumePicker';
@@ -47,26 +46,11 @@ function FormattedText({ text }) {
 }
 
 export function EnhancerReportView({ result, mode = 'normal', resumeId }) {
-  const navigate = useNavigate();
   const [tab, setTab] = useState('diffs');
 
   const markedSkills = Array.isArray(result?.marked_skills_to_add)
     ? result.marked_skills_to_add
     : [];
-
-  const [selectedSkills, setSelectedSkills] = useState(() =>
-    markedSkills
-      .filter((item) => item?.in_user_profile === true)
-      .map((item) => item.name)
-  );
-
-  useEffect(() => {
-    setSelectedSkills(
-      markedSkills
-        .filter((item) => item?.in_user_profile === true)
-        .map((item) => item.name)
-    );
-  }, [result]);
 
   if (!result) return null;
 
@@ -82,31 +66,7 @@ export function EnhancerReportView({ result, mode = 'normal', resumeId }) {
   const projList = Array.isArray(result.project_upgrades) ? result.project_upgrades : [];
   const achList = Array.isArray(result.achievement_upgrades) ? result.achievement_upgrades : [];
 
-  const toggleSkill = (name) => {
-    setSelectedSkills((prev) =>
-      prev.includes(name) ? prev.filter((item) => item !== name) : [...prev, name]
-    );
-  };
-
-  const handleSendToLatex = () => {
-    const payload = markedSkills
-      .filter((item) => selectedSkills.includes(item.name))
-      .map((item) => ({ name: item.name, category: item.category || 'Other' }));
-
-    try {
-      sessionStorage.setItem(
-        'graphcv_pending_latex_skills',
-        JSON.stringify({ resumeId: resumeId || null, skills: payload })
-      );
-    } catch {
-      void 0;
-    }
-
-    const query = resumeId
-      ? `?resumeId=${encodeURIComponent(resumeId)}&action=apply-skills`
-      : '?action=apply-skills';
-    navigate(`/latex${query}`, { state: { pendingSkills: payload, resumeId } });
-  };
+  const latexHref = resumeId ? `/latex?resumeId=${encodeURIComponent(resumeId)}` : '/latex';
 
   return (
     <div className="flex flex-col gap-5">
@@ -137,46 +97,28 @@ export function EnhancerReportView({ result, mode = 'normal', resumeId }) {
         <div className="glass-card rounded-2xl p-5 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-semibold text-[#EDEDED]">Marked Skills to Add</h3>
+              <h3 className="text-base font-semibold text-[#EDEDED]">Suggested Skills to Add</h3>
               <p className="text-xs text-[#8E9994] mt-0.5">
-                Skills matched against your Profile are pre-selected for one-click LaTeX patching.
+                Copy any relevant skill below and add it manually inside LaTeX Studio.
               </p>
             </div>
-            <button
-              type="button"
-              disabled={selectedSkills.length === 0}
-              onClick={handleSendToLatex}
-              className="h-9 px-4 rounded-xl bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-40 transition-colors"
+            <Link
+              to={latexHref}
+              className="h-9 px-4 rounded-xl bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-xs font-semibold inline-flex items-center gap-2 transition-colors"
             >
-              <span>Add Selected Skills in LaTeX Editor ({selectedSkills.length})</span>
+              <span>Open in LaTeX Studio</span>
               <ArrowRight size={13} strokeWidth={1.85} />
-            </button>
+            </Link>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {markedSkills.map((item) => {
-              const checked = selectedSkills.includes(item.name);
               const isMandatory = String(item.priority || '').toLowerCase() === 'mandatory';
               return (
-                <button
+                <div
                   key={item.name}
-                  type="button"
-                  onClick={() => toggleSkill(item.name)}
-                  className={`rounded-xl border p-3 flex items-start gap-3 text-left cursor-pointer transition-colors ${
-                    checked
-                      ? 'bg-[#3ECF8E]/[0.08] border-[#3ECF8E]/30'
-                      : 'glass-well hover:border-[#3ECF8E]/25'
-                  }`}
+                  className="rounded-xl border border-white/[0.08] glass-well p-3 flex items-start justify-between gap-3"
                 >
-                  <span
-                    className={`mt-0.5 h-4 w-4 rounded flex items-center justify-center border shrink-0 ${
-                      checked
-                        ? 'bg-[#3ECF8E] border-[#3ECF8E] text-[#06130E]'
-                        : 'border-white/[0.2] bg-transparent'
-                    }`}
-                  >
-                    {checked && <Check size={11} strokeWidth={2.5} />}
-                  </span>
                   <div className="min-w-0 flex-1 flex flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-mono text-xs font-medium text-[#EDEDED]">{item.name}</span>
@@ -201,7 +143,8 @@ export function EnhancerReportView({ result, mode = 'normal', resumeId }) {
                       <p className="text-xs text-[#8E9994] leading-relaxed">{item.reason}</p>
                     )}
                   </div>
-                </button>
+                  <CopyButton size="xs" text={item.name} label="Copy" />
+                </div>
               );
             })}
           </div>
@@ -333,7 +276,7 @@ export default function EnhancerPage() {
   const initialMode = searchParams.get('mode') === 'jd-tailored' ? 'jd-tailored' : 'normal';
   const preselectId = searchParams.get('resumeId') || '';
 
-  const { user, updateCredits, refreshUser } = useAuth();
+  const { jobs, enqueueJob } = useJobQueue();
   const { toast } = useToast();
 
   const [mode, setMode] = useState(initialMode);
@@ -342,20 +285,20 @@ export default function EnhancerPage() {
   const [jdPreview, setJdPreview] = useState('');
   const [targetRole, setTargetRole] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [activeJobId, setActiveJobId] = useState(null);
+  const [selectedJobId, setSelectedJobId] = useState(null);
   const [formError, setFormError] = useState('');
+  const [nowMs, setNowMs] = useState(Date.now());
   const jdInputRef = useRef(null);
 
-  const stream = useJobStream(activeJobId, {
-    onComplete: () => {
-      refreshUser();
-      toast({ title: 'Enhancement ready', tone: 'success' });
-    },
-    onFail: (data) => {
-      refreshUser();
-      toast({ title: 'Enhancement failed', description: data?.error || '', tone: 'error' });
-    },
-  });
+  const enhancerJobs = jobs.filter((item) => item.type === 'ats-enhancement');
+  const activeRun = enhancerJobs.find((item) => item.jobId === selectedJobId) || enhancerJobs[0] || null;
+  const activeRunIsLive = Boolean(activeRun && activeRun.status !== 'COMPLETED' && activeRun.status !== 'FAILED');
+
+  useEffect(() => {
+    if (!activeRunIsLive) return undefined;
+    const timer = setInterval(() => setNowMs(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [activeRunIsLive]);
 
   useEffect(() => {
     if (!jdFile) {
@@ -377,16 +320,11 @@ export default function EnhancerPage() {
       setFormError('Upload a job description image for JD-Tailored mode.');
       return;
     }
-    if (user && !user.isPro && (user.credits ?? 0) <= 0) {
-      setFormError('You have 0 credits remaining.');
-      return;
-    }
 
     setSubmitting(true);
-    setActiveJobId(null);
-    stream.reset();
 
     try {
+      const labelName = resumePick.name || resumePick.resume?.name || resumePick.file?.name || 'Resume';
       const res = await toolsApi.enhanceResume({
         mode,
         resumeId: resumePick.resumeId || undefined,
@@ -394,17 +332,33 @@ export default function EnhancerPage() {
         jdImage: mode === 'jd-tailored' ? jdFile : undefined,
         targetRole: targetRole.trim() || undefined,
       });
-      if (res?.remainingCredits != null) updateCredits(res.remainingCredits);
       const jobId = res?.jobId || res?._id;
-      if (jobId) setActiveJobId(jobId);
+      if (jobId) {
+        enqueueJob({
+          jobId,
+          type: 'ats-enhancement',
+          label: mode === 'jd-tailored' ? 'JD Enhancer' : 'Enhancer',
+          mode,
+          resumeId: resumePick.resumeId || '',
+          resumeName: labelName,
+          route: '/enhance',
+        });
+        setSelectedJobId(jobId);
+        toast({
+          title: 'Enhancement queued',
+          description: `Running for ${labelName}. You can queue another anytime.`,
+          tone: 'success',
+        });
+      }
     } catch (err) {
+      if (err?.isAuthExpired) return;
       setFormError(err.message || 'Unable to start enhancement.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const isRunning = submitting || stream.isRunning;
+  const elapsedMs = activeRun ? Math.max(0, nowMs - (activeRun.createdAt || nowMs)) : 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -414,7 +368,7 @@ export default function EnhancerPage() {
             Dual-Mode Enhancer
           </h1>
           <p className="text-sm text-[#8E9994]">
-            Quantified rewrites or JD-Tailored tailoring that marks missing skills straight for LaTeX editing.
+            Quantified rewrites or JD-Tailored suggestions you can copy directly into LaTeX Studio.
           </p>
         </div>
 
@@ -423,8 +377,8 @@ export default function EnhancerPage() {
           value={mode}
           onChange={setMode}
           options={[
-            { value: 'normal', label: 'Normal Quantified', disabled: isRunning },
-            { value: 'jd-tailored', label: 'JD-Tailored + Skill Mark', disabled: isRunning },
+            { value: 'normal', label: 'Normal Quantified' },
+            { value: 'jd-tailored', label: 'JD-Tailored' },
           ]}
         />
       </div>
@@ -436,7 +390,7 @@ export default function EnhancerPage() {
             value={resumePick}
             onChange={setResumePick}
             preselectId={preselectId}
-            disabled={isRunning}
+            disabled={false}
           />
         </div>
 
@@ -455,7 +409,6 @@ export default function EnhancerPage() {
                 {jdFile && (
                   <button
                     type="button"
-                    disabled={isRunning}
                     onClick={() => {
                       setJdFile(null);
                       if (jdInputRef.current) jdInputRef.current.value = '';
@@ -472,7 +425,6 @@ export default function EnhancerPage() {
                 ref={jdInputRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                disabled={isRunning}
                 className="hidden"
                 onChange={(e) => setJdFile(e.target.files?.[0] || null)}
               />
@@ -487,7 +439,6 @@ export default function EnhancerPage() {
               ) : (
                 <button
                   type="button"
-                  disabled={isRunning}
                   onClick={() => jdInputRef.current?.click()}
                   className="flex-1 min-h-[152px] rounded-xl border border-dashed border-white/[0.12] glass-well hover:border-[#3ECF8E]/35 p-5 flex flex-col items-center justify-center gap-2 text-center cursor-pointer transition-colors"
                 >
@@ -499,7 +450,6 @@ export default function EnhancerPage() {
               <input
                 type="text"
                 value={targetRole}
-                disabled={isRunning}
                 onChange={(e) => setTargetRole(e.target.value)}
                 placeholder="Optional target role (e.g. Backend Engineer)"
                 className="glass-well h-10 rounded-xl px-3 text-xs text-[#EDEDED] placeholder:text-[#5C6963] focus:border-[#3ECF8E]/40 focus:outline-none"
@@ -527,7 +477,6 @@ export default function EnhancerPage() {
                 <input
                   type="text"
                   value={targetRole}
-                  disabled={isRunning}
                   onChange={(e) => setTargetRole(e.target.value)}
                   placeholder="e.g. Full-Stack Intern"
                   className="glass-well h-10 rounded-xl px-3 text-xs text-[#EDEDED] placeholder:text-[#5C6963] focus:border-[#3ECF8E]/40 focus:outline-none"
@@ -548,44 +497,78 @@ export default function EnhancerPage() {
       <div className="flex justify-end">
         <button
           type="button"
-          disabled={isRunning}
+          disabled={submitting}
           onClick={handleRun}
           className="h-11 px-6 rounded-xl bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
         >
-          <Sparkles size={15} strokeWidth={1.8} />
-          <span>Run Enhancer</span>
-          <span className="font-mono text-[11px] text-[#06130E]/70 tabular-nums">1 Credit</span>
+          {submitting ? (
+            <Loader2 size={15} strokeWidth={1.9} className="animate-spin" />
+          ) : (
+            <Sparkles size={15} strokeWidth={1.8} />
+          )}
+          <span>{submitting ? 'Queueing...' : 'Run Enhancer'}</span>
         </button>
       </div>
 
-      {activeJobId && stream.status !== 'COMPLETED' && stream.status !== 'FAILED' && (
+      {enhancerJobs.length > 1 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {enhancerJobs.map((item) => {
+            const selected = activeRun?.jobId === item.jobId;
+            const done = item.status === 'COMPLETED';
+            const failed = item.status === 'FAILED';
+            return (
+              <button
+                key={item.jobId}
+                type="button"
+                onClick={() => setSelectedJobId(item.jobId)}
+                className={`px-3 py-1.5 rounded-lg border font-mono text-[11px] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                  selected
+                    ? 'bg-[#18201D] border-[#3ECF8E]/45 text-[#EDEDED]'
+                    : 'bg-[#111614] border-white/[0.08] text-[#8E9994] hover:text-[#EDEDED]'
+                }`}
+              >
+                {done ? (
+                  <CheckCircle2 size={11} strokeWidth={2.2} className="text-[#3ECF8E]" />
+                ) : failed ? (
+                  <AlertCircle size={11} strokeWidth={2.2} className="text-rose-400" />
+                ) : (
+                  <Loader2 size={11} strokeWidth={2} className="animate-spin text-[#3ECF8E]" />
+                )}
+                <span>{item.resumeName || 'Enhancement'}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {activeRun && activeRunIsLive && (
         <ResumeProcessingStage
           variant="ats-enhancement"
-          mode={mode}
-          nodeProgress={stream.nodeProgress}
+          mode={activeRun.mode || mode}
+          nodeProgress={activeRun.nodeProgress}
           defaultSteps={ENHANCE_DEFAULT_NODES}
-          status={stream.status || 'WAITING'}
-          elapsedMs={stream.elapsedMs}
+          status={activeRun.status || 'WAITING'}
+          elapsedMs={elapsedMs}
         >
           <EnhancerResultSkeleton />
         </ResumeProcessingStage>
       )}
 
-      {stream.status === 'FAILED' && (
+      {activeRun && activeRun.status === 'FAILED' && (
         <div className="glass-card rounded-2xl border-rose-500/30 p-5 flex items-start gap-3">
           <AlertCircle size={16} strokeWidth={1.65} className="text-rose-400 shrink-0 mt-0.5" />
           <div>
             <p className="text-sm font-medium text-[#EDEDED]">Enhancement failed</p>
-            <p className="text-xs text-[#8E9994] mt-0.5">{stream.error || 'Please try again.'}</p>
+            <p className="text-xs text-[#8E9994] mt-0.5">{activeRun.error || 'Please try again.'}</p>
           </div>
         </div>
       )}
 
-      {stream.status === 'COMPLETED' && stream.result && (
+      {activeRun && activeRun.status === 'COMPLETED' && activeRun.result && (
         <EnhancerReportView
-          result={stream.result}
-          mode={mode}
-          resumeId={resumePick.resumeId}
+          result={activeRun.result}
+          mode={activeRun.mode || mode}
+          resumeId={activeRun.resumeId}
         />
       )}
     </div>

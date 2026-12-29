@@ -41,7 +41,7 @@ export default function ResumePicker({
           }
         }
       } catch (err) {
-        if (!active) return;
+        if (!active || err?.isAuthExpired) return;
         setFetchError(err.message || 'Unable to load saved resumes.');
       } finally {
         if (active) setLoading(false);

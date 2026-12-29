@@ -1,16 +1,28 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { User, AtSign, Mail, Lock, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { User, Mail, Lock, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import GraphCVLogo from '../components/brand/GraphCVLogo';
 import Footer from '../components/layout/Footer';
 
+const AUTH_PATHS = new Set(['/login', '/register', '/signup']);
+
+function resolvePostAuthPath(location) {
+  const raw = location.state?.from?.pathname;
+  if (typeof raw === 'string' && raw.startsWith('/') && !AUTH_PATHS.has(raw)) {
+    const search = location.state?.from?.search || '';
+    return `${raw}${search}`;
+  }
+  return '/';
+}
+
 export default function SignupPage() {
-  const [form, setForm] = useState({ name: '', username: '', email: '', password: '' });
+  const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -18,13 +30,12 @@ export default function SignupPage() {
     setError('');
     const result = await register({
       name: form.name.trim(),
-      username: form.username.trim(),
       email: form.email.trim(),
       password: form.password,
     });
     setLoading(false);
     if (result.success) {
-      navigate('/login');
+      navigate(resolvePostAuthPath(location), { replace: true });
     } else {
       setError(result.message || 'Account creation failed.');
     }
@@ -53,7 +64,7 @@ export default function SignupPage() {
             <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="signup-name" className="text-xs font-medium text-[#8E9994]">
-                  Full name
+                  Name
                 </label>
                 <div className="relative">
                   <User size={14} strokeWidth={1.65} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5C6963]" />
@@ -65,24 +76,6 @@ export default function SignupPage() {
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     placeholder="Alex Chen"
                     className="glass-well w-full h-10 rounded-xl pl-9 pr-3 text-sm text-[#EDEDED] placeholder:text-[#5C6963] focus:border-[#3ECF8E]/45 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="signup-username" className="text-xs font-medium text-[#8E9994]">
-                  Username
-                </label>
-                <div className="relative">
-                  <AtSign size={14} strokeWidth={1.65} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5C6963]" />
-                  <input
-                    id="signup-username"
-                    type="text"
-                    required
-                    value={form.username}
-                    onChange={(e) => setForm({ ...form, username: e.target.value })}
-                    placeholder="alexchen"
-                    className="glass-well w-full h-10 rounded-xl pl-9 pr-3 text-sm font-mono text-[#EDEDED] placeholder:text-[#5C6963] focus:border-[#3ECF8E]/45 focus:outline-none"
                   />
                 </div>
               </div>

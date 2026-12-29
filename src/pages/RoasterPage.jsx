@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Flame, AlertCircle, Eye, EyeOff, Quote, Wrench } from 'lucide-react';
+import { Flame, AlertCircle, Eye, EyeOff, Quote, Wrench, CheckCircle2, Loader2 } from 'lucide-react';
 import { toolsApi } from '../services/api';
-import { useAuth } from '../context/AuthContext';
-import { useJobStream } from '../hooks/useJobStream';
+import { useJobQueue } from '../context/JobQueueContext';
 import { useToast } from '../components/ui/ToastProvider';
 import ResumePicker from '../components/ui/ResumePicker';
 import ResumeProcessingStage from '../components/ui/ResumeProcessingStage';
@@ -137,7 +136,7 @@ export function RoastReportView({ result }) {
 
 export default function RoasterPage() {
   const [searchParams] = useSearchParams();
-  const { updateCredits, refreshUser } = useAuth();
+  const { jobs, enqueueJob } = useJobQueue();
   const { toast } = useToast();
 
   const [resumeSelection, setResumeSelection] = useState({
@@ -146,19 +145,20 @@ export default function RoasterPage() {
     file: null,
     name: '',
   });
-  const [jobId, setJobId] = useState(null);
+  const [selectedJobId, setSelectedJobId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [nowMs, setNowMs] = useState(Date.now());
 
-  const stream = useJobStream(jobId, {
-    onComplete: async () => {
-      await refreshUser();
-      toast({ title: 'Resume roast complete', tone: 'success' });
-    },
-    onFail: (data) => {
-      toast({ title: 'Roast failed', description: data?.error || '', tone: 'error' });
-    },
-  });
+  const roastJobs = jobs.filter((item) => item.type === 'roast');
+  const activeRun = roastJobs.find((item) => item.jobId === selectedJobId) || roastJobs[0] || null;
+  const activeRunIsLive = Boolean(activeRun && activeRun.status !== 'COMPLETED' && activeRun.status !== 'FAILED');
+
+  useEffect(() => {
+    if (!activeRunIsLive) return undefined;
+    const timer = setInterval(() => setNowMs(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [activeRunIsLive]);
 
   useEffect(() => {
     const paramId = searchParams.get('resumeId');
@@ -180,22 +180,34 @@ export default function RoasterPage() {
     }
 
     setSubmitting(true);
-    stream.reset();
-    setJobId(null);
 
     try {
+      const labelName = resumeSelection.name || resumeSelection.resume?.name || resumeSelection.file?.name || 'Resume';
       const data = await toolsApi.roastResume({
         resumeId: hasProfile ? resumeSelection.resumeId : undefined,
         resume: hasFile ? resumeSelection.file : undefined,
       });
-      if (data?.creditsRemaining != null) updateCredits(data.creditsRemaining);
-      if (data?.remainingCredits != null) updateCredits(data.remainingCredits);
-      if (data?.jobId) {
-        setJobId(data.jobId);
+      const jobId = data?.jobId || data?._id;
+      if (jobId) {
+        enqueueJob({
+          jobId,
+          type: 'roast',
+          label: 'Roast',
+          resumeId: resumeSelection.resumeId || '',
+          resumeName: labelName,
+          route: '/roast',
+        });
+        setSelectedJobId(jobId);
+        toast({
+          title: 'Roast queued',
+          description: `Running for ${labelName}. You can queue another anytime.`,
+          tone: 'success',
+        });
       } else {
         toast({ title: 'Roast queued without job reference', tone: 'error' });
       }
     } catch (err) {
+      if (err?.isAuthExpired) return;
       setFormError(err.message || 'Could not start roast');
       toast({ title: 'Could not start roast', description: err.message, tone: 'error' });
     } finally {
@@ -205,8 +217,9 @@ export default function RoasterPage() {
 
   const canSubmit =
     !submitting &&
-    !stream.isRunning &&
     (Boolean(resumeSelection.resumeId) || Boolean(resumeSelection.file));
+
+  const elapsedMs = activeRun ? Math.max(0, nowMs - (activeRun.createdAt || nowMs)) : 0;
 
   return (
     <div className="flex flex-col gap-6 max-w-5xl mx-auto">
@@ -228,7 +241,7 @@ export default function RoasterPage() {
           value={resumeSelection}
           preselectId={searchParams.get('resumeId') || ''}
           onChange={setResumeSelection}
-          disabled={submitting || stream.isRunning}
+          disabled={false}
         />
 
         {formError && (
@@ -238,45 +251,77 @@ export default function RoasterPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/[0.06]">
-          <span className="font-mono text-[11px] text-[#5C6963] tabular-nums">
-            Cost: 1 Credit
-          </span>
+        <div className="flex items-center justify-end gap-3 pt-2 border-t border-white/[0.06]">
           <button
             type="submit"
             disabled={!canSubmit}
             className="h-10 px-5 rounded-lg bg-[#3ECF8E] text-[#06130E] hover:bg-[#34B27B] disabled:opacity-45 text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
           >
-            <Flame className="w-3.5 h-3.5" strokeWidth={1.65} />
-            {submitting || stream.isRunning ? 'Roasting...' : 'Roast My Resume'}
+            {submitting ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.9} />
+            ) : (
+              <Flame className="w-3.5 h-3.5" strokeWidth={1.65} />
+            )}
+            {submitting ? 'Queueing...' : 'Roast My Resume'}
           </button>
         </div>
       </form>
 
-      {stream.isRunning && (
+      {roastJobs.length > 1 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {roastJobs.map((item) => {
+            const selected = activeRun?.jobId === item.jobId;
+            const done = item.status === 'COMPLETED';
+            const failed = item.status === 'FAILED';
+            return (
+              <button
+                key={item.jobId}
+                type="button"
+                onClick={() => setSelectedJobId(item.jobId)}
+                className={`px-3 py-1.5 rounded-lg border font-mono text-[11px] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                  selected
+                    ? 'bg-[#18201D] border-[#3ECF8E]/45 text-[#EDEDED]'
+                    : 'bg-[#111614] border-white/[0.08] text-[#8E9994] hover:text-[#EDEDED]'
+                }`}
+              >
+                {done ? (
+                  <CheckCircle2 size={11} strokeWidth={2.2} className="text-[#3ECF8E]" />
+                ) : failed ? (
+                  <AlertCircle size={11} strokeWidth={2.2} className="text-rose-400" />
+                ) : (
+                  <Loader2 size={11} strokeWidth={2} className="animate-spin text-[#3ECF8E]" />
+                )}
+                <span>{item.resumeName || 'Roast'}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {activeRun && activeRunIsLive && (
         <ResumeProcessingStage
           variant="roast"
-          status={stream.status || 'WAITING'}
-          nodeProgress={stream.nodeProgress}
+          status={activeRun.status || 'WAITING'}
+          nodeProgress={activeRun.nodeProgress}
           defaultSteps={ROAST_DEFAULT_NODES}
-          elapsedMs={stream.elapsedMs}
+          elapsedMs={elapsedMs}
         >
           <RoastResultSkeleton />
         </ResumeProcessingStage>
       )}
 
-      {!stream.isRunning && stream.status === 'FAILED' && (
+      {activeRun && activeRun.status === 'FAILED' && (
         <div className="glass-card rounded-2xl p-5 border-rose-500/30 flex items-start gap-3">
           <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" strokeWidth={1.65} />
           <div>
             <h3 className="text-sm font-medium text-[#EDEDED]">Roast failed</h3>
-            <p className="text-xs text-[#8E9994] mt-1">{stream.error || 'Please try again with a clearer resume image.'}</p>
+            <p className="text-xs text-[#8E9994] mt-1">{activeRun.error || 'Please try again with a clearer resume image.'}</p>
           </div>
         </div>
       )}
 
-      {!stream.isRunning && stream.result && (
-        <RoastReportView result={stream.result} />
+      {activeRun && activeRun.status === 'COMPLETED' && activeRun.result && (
+        <RoastReportView result={activeRun.result} />
       )}
     </div>
   );

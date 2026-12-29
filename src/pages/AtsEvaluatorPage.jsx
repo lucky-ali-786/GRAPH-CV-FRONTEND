@@ -10,10 +10,10 @@ import {
   AlertTriangle,
   ArrowRight,
   Link2,
+  Loader2,
 } from 'lucide-react';
 import { toolsApi } from '../services/api';
-import { useAuth } from '../context/AuthContext';
-import { useJobStream } from '../hooks/useJobStream';
+import { useJobQueue } from '../context/JobQueueContext';
 import { useToast } from '../components/ui/ToastProvider';
 import ResumePicker from '../components/ui/ResumePicker';
 import ResumeProcessingStage from '../components/ui/ResumeProcessingStage';
@@ -367,7 +367,7 @@ export default function AtsEvaluatorPage() {
   const [searchParams] = useSearchParams();
   const preselectId = searchParams.get('resumeId') || '';
 
-  const { user, updateCredits, refreshUser } = useAuth();
+  const { jobs, enqueueJob } = useJobQueue();
   const { toast } = useToast();
 
   const [resumePick, setResumePick] = useState({ resumeId: preselectId || null, resume: null, file: null, name: '' });
@@ -375,24 +375,20 @@ export default function AtsEvaluatorPage() {
   const [jdPreview, setJdPreview] = useState('');
   const [draggingJd, setDraggingJd] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [activeJobId, setActiveJobId] = useState(null);
+  const [selectedJobId, setSelectedJobId] = useState(null);
   const [formError, setFormError] = useState('');
+  const [nowMs, setNowMs] = useState(Date.now());
   const jdInputRef = useRef(null);
 
-  const stream = useJobStream(activeJobId, {
-    onComplete: () => {
-      refreshUser();
-      toast({ title: 'ATS evaluation complete', tone: 'success' });
-    },
-    onFail: (data) => {
-      refreshUser();
-      toast({
-        title: 'Evaluation failed',
-        description: data?.error || 'Credits are restored on system failure.',
-        tone: 'error',
-      });
-    },
-  });
+  const atsJobs = jobs.filter((item) => item.type === 'ats-evaluation');
+  const activeRun = atsJobs.find((item) => item.jobId === selectedJobId) || atsJobs[0] || null;
+  const activeRunIsLive = Boolean(activeRun && activeRun.status !== 'COMPLETED' && activeRun.status !== 'FAILED');
+
+  useEffect(() => {
+    if (!activeRunIsLive) return undefined;
+    const timer = setInterval(() => setNowMs(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [activeRunIsLive]);
 
   useEffect(() => {
     if (!jdFile) {
@@ -414,34 +410,42 @@ export default function AtsEvaluatorPage() {
       setFormError('Upload a job description image to evaluate.');
       return;
     }
-    if (user && !user.isPro && (user.credits ?? 0) <= 0) {
-      setFormError('You have 0 credits remaining.');
-      return;
-    }
 
     setSubmitting(true);
-    setActiveJobId(null);
-    stream.reset();
 
     try {
+      const labelName = resumePick.name || resumePick.resume?.name || resumePick.file?.name || 'Resume';
       const res = await toolsApi.evaluateAts({
         resumeId: resumePick.resumeId || undefined,
         resumeImage: !resumePick.resumeId ? resumePick.file : undefined,
         jdImage: jdFile,
       });
-      if (res?.remainingCredits != null) updateCredits(res.remainingCredits);
       const jobId = res?.jobId || res?._id;
       if (jobId) {
-        setActiveJobId(jobId);
+        enqueueJob({
+          jobId,
+          type: 'ats-evaluation',
+          label: 'ATS Score',
+          resumeId: resumePick.resumeId || '',
+          resumeName: labelName,
+          route: '/evaluate',
+        });
+        setSelectedJobId(jobId);
+        toast({
+          title: 'Evaluation queued',
+          description: `Running for ${labelName}. You can queue another anytime.`,
+          tone: 'success',
+        });
       }
     } catch (err) {
+      if (err?.isAuthExpired) return;
       setFormError(err.message || 'Unable to start ATS evaluation.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const isRunning = submitting || stream.isRunning;
+  const elapsedMs = activeRun ? Math.max(0, nowMs - (activeRun.createdAt || nowMs)) : 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -460,7 +464,7 @@ export default function AtsEvaluatorPage() {
           value={resumePick}
           onChange={setResumePick}
           preselectId={preselectId}
-          disabled={isRunning}
+          disabled={false}
         />
 
         <div className="glass-card rounded-2xl p-4 flex flex-col gap-4">
@@ -469,7 +473,6 @@ export default function AtsEvaluatorPage() {
             {jdFile && (
               <button
                 type="button"
-                disabled={isRunning}
                 onClick={() => {
                   setJdFile(null);
                   if (jdInputRef.current) jdInputRef.current.value = '';
@@ -486,7 +489,6 @@ export default function AtsEvaluatorPage() {
             ref={jdInputRef}
             type="file"
             accept="image/jpeg,image/png,image/webp"
-            disabled={isRunning}
             className="hidden"
             onChange={(e) => setJdFile(e.target.files?.[0] || null)}
           />
@@ -501,10 +503,9 @@ export default function AtsEvaluatorPage() {
           ) : (
             <button
               type="button"
-              disabled={isRunning}
               onDragOver={(e) => {
                 e.preventDefault();
-                if (!isRunning) setDraggingJd(true);
+                setDraggingJd(true);
               }}
               onDragLeave={() => setDraggingJd(false)}
               onDrop={(e) => {
@@ -542,40 +543,74 @@ export default function AtsEvaluatorPage() {
       <div className="flex justify-end">
         <button
           type="button"
-          disabled={isRunning}
+          disabled={submitting}
           onClick={handleRun}
           className="h-11 px-6 rounded-xl bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
         >
-          <ScanSearch size={15} strokeWidth={1.8} />
-          <span>Evaluate ATS Score</span>
-          <span className="font-mono text-[11px] text-[#06130E]/70 tabular-nums">1 Credit</span>
+          {submitting ? (
+            <Loader2 size={15} strokeWidth={1.9} className="animate-spin" />
+          ) : (
+            <ScanSearch size={15} strokeWidth={1.8} />
+          )}
+          <span>{submitting ? 'Queueing...' : 'Evaluate ATS Score'}</span>
         </button>
       </div>
 
-      {activeJobId && stream.status !== 'COMPLETED' && stream.status !== 'FAILED' && (
+      {atsJobs.length > 1 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {atsJobs.map((item) => {
+            const selected = activeRun?.jobId === item.jobId;
+            const done = item.status === 'COMPLETED';
+            const failed = item.status === 'FAILED';
+            return (
+              <button
+                key={item.jobId}
+                type="button"
+                onClick={() => setSelectedJobId(item.jobId)}
+                className={`px-3 py-1.5 rounded-lg border font-mono text-[11px] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                  selected
+                    ? 'bg-[#18201D] border-[#3ECF8E]/45 text-[#EDEDED]'
+                    : 'bg-[#111614] border-white/[0.08] text-[#8E9994] hover:text-[#EDEDED]'
+                }`}
+              >
+                {done ? (
+                  <CheckCircle2 size={11} strokeWidth={2.2} className="text-[#3ECF8E]" />
+                ) : failed ? (
+                  <AlertCircle size={11} strokeWidth={2.2} className="text-rose-400" />
+                ) : (
+                  <Loader2 size={11} strokeWidth={2} className="animate-spin text-[#3ECF8E]" />
+                )}
+                <span>{item.resumeName || 'Evaluation'}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {activeRun && activeRunIsLive && (
         <ResumeProcessingStage
           variant="ats-evaluation"
-          nodeProgress={stream.nodeProgress}
+          nodeProgress={activeRun.nodeProgress}
           defaultSteps={ATS_DEFAULT_NODES}
-          status={stream.status || 'WAITING'}
-          elapsedMs={stream.elapsedMs}
+          status={activeRun.status || 'WAITING'}
+          elapsedMs={elapsedMs}
         >
           <AtsResultSkeleton />
         </ResumeProcessingStage>
       )}
 
-      {stream.status === 'FAILED' && (
+      {activeRun && activeRun.status === 'FAILED' && (
         <div className="glass-card rounded-2xl border-rose-500/30 p-5 flex items-start gap-3">
           <AlertCircle size={16} strokeWidth={1.65} className="text-rose-400 shrink-0 mt-0.5" />
           <div>
             <p className="text-sm font-medium text-[#EDEDED]">Evaluation failed</p>
-            <p className="text-xs text-[#8E9994] mt-0.5">{stream.error || 'Please try again.'}</p>
+            <p className="text-xs text-[#8E9994] mt-0.5">{activeRun.error || 'Please try again.'}</p>
           </div>
         </div>
       )}
 
-      {stream.status === 'COMPLETED' && stream.result && (
-        <AtsReportView result={stream.result} resumeId={resumePick.resumeId} />
+      {activeRun && activeRun.status === 'COMPLETED' && activeRun.result && (
+        <AtsReportView result={activeRun.result} resumeId={activeRun.resumeId} />
       )}
     </div>
   );

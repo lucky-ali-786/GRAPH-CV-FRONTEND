@@ -1,7 +1,12 @@
 import axios from 'axios';
 
 const TOKEN_STORAGE_KEY = 'graphcv_access_token';
+const USER_STORAGE_KEY = 'graphcv_user';
+const LEGACY_PENDING_SKILLS_KEY = 'graphcv_pending_latex_skills';
+
 let memoryToken = null;
+let unauthorizedHandler = null;
+let isHandlingAuthExpiry = false;
 
 export function setAccessToken(token) {
   memoryToken = token || null;
@@ -27,6 +32,74 @@ export function getAccessToken() {
   }
 }
 
+export function clearAllAuthStorage() {
+  memoryToken = null;
+  try {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(USER_STORAGE_KEY);
+    localStorage.removeItem(LEGACY_PENDING_SKILLS_KEY);
+  } catch {
+    void 0;
+  }
+  try {
+    sessionStorage.removeItem(LEGACY_PENDING_SKILLS_KEY);
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(USER_STORAGE_KEY);
+  } catch {
+    void 0;
+  }
+}
+
+export function hasStoredSession() {
+  try {
+    return Boolean(memoryToken || localStorage.getItem(TOKEN_STORAGE_KEY) || localStorage.getItem(USER_STORAGE_KEY));
+  } catch {
+    return Boolean(memoryToken);
+  }
+}
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = typeof handler === 'function' ? handler : null;
+}
+
+export function resetAuthExpiryGuard() {
+  isHandlingAuthExpiry = false;
+}
+
+export function isAuthExpirySignal(status, message = '', code = '') {
+  if (Number(status) === 401) return true;
+  const upperCode = String(code || '').toUpperCase();
+  if (upperCode === 'TOKEN_EXPIRED' || upperCode === 'JWT_EXPIRED') return true;
+  const text = String(message || '').toLowerCase();
+  return (
+    text.includes('jwt expired') ||
+    text.includes('token_expired') ||
+    text.includes('token expired')
+  );
+}
+
+function isAuthEntryUrl(url = '') {
+  const path = String(url || '').toLowerCase();
+  return path.includes('/users/login') || path.includes('/users/register');
+}
+
+export function triggerAuthExpiry({ silent = false } = {}) {
+  if (isHandlingAuthExpiry) return;
+  isHandlingAuthExpiry = true;
+  if (unauthorizedHandler) {
+    Promise.resolve(unauthorizedHandler({ silent })).finally(() => {
+      setTimeout(() => {
+        isHandlingAuthExpiry = false;
+      }, 400);
+    });
+  } else {
+    clearAllAuthStorage();
+    setTimeout(() => {
+      isHandlingAuthExpiry = false;
+    }, 400);
+  }
+}
+
 const rawBase = (
   import.meta.env.VITE_API_URL ||
   (import.meta.env.DEV ? 'http://localhost:8000' : '')
@@ -48,6 +121,16 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+async function extractBlobError(blob) {
+  if (!blob || typeof blob.text !== 'function') return null;
+  try {
+    const text = await blob.text();
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 apiClient.interceptors.response.use(
   (response) => {
     if (response.config?.responseType === 'blob') {
@@ -55,14 +138,34 @@ apiClient.interceptors.response.use(
     }
     return response.data?.data ?? response.data;
   },
-  (error) => {
-    const message =
-      error?.response?.data?.message ||
-      error?.message ||
-      'Request failed';
+  async (error) => {
+    let payload = error?.response?.data ?? null;
+    if (payload instanceof Blob) {
+      const parsed = await extractBlobError(payload);
+      if (parsed) payload = parsed;
+    }
+    const status = error?.response?.status ?? 0;
+    const code = payload?.code || payload?.errorCode || '';
+    const message = payload?.message || payload?.error || error?.message || 'Request failed';
+    const requestUrl = error?.config?.url || '';
+    const expired = !isAuthEntryUrl(requestUrl) && isAuthExpirySignal(status, message, code);
+
     const normalized = new Error(message);
-    normalized.status = error?.response?.status ?? 0;
-    normalized.data = error?.response?.data ?? null;
+    normalized.status = status;
+    normalized.code = code;
+    normalized.data = payload;
+    normalized.isAuthExpired = expired;
+
+    if (expired) {
+      const isBootstrapCheck = requestUrl.includes('/users/getcurrentuser');
+      const hadSession = hasStoredSession();
+      if (!isBootstrapCheck || hadSession) {
+        triggerAuthExpiry({ silent: isBootstrapCheck && !hadSession });
+      } else {
+        clearAllAuthStorage();
+      }
+    }
+
     return Promise.reject(normalized);
   }
 );
@@ -78,8 +181,8 @@ function buildFormData(fields) {
 }
 
 export const authApi = {
-  register({ name, username, email, password }) {
-    return apiClient.post('/users/register', { name, username, email, password });
+  register({ name, email, password }) {
+    return apiClient.post('/users/register', { name, email, password });
   },
   login({ email, password }) {
     return apiClient.post('/users/login', { email, password });
@@ -96,8 +199,8 @@ export const profileApi = {
   getProfile() {
     return apiClient.get('/users/profile');
   },
-  updateProfile({ name, username }) {
-    return apiClient.patch('/users/profile', { name, username });
+  updateProfile({ name }) {
+    return apiClient.patch('/users/profile', { name });
   },
   addSkill({ name, category }) {
     return apiClient.post('/users/skills', { name, category });
@@ -141,15 +244,6 @@ export const latexApi = {
   },
   saveLatex(resumeId, latexCode) {
     return apiClient.put(`/latex/${resumeId}`, { latexCode });
-  },
-  applySkills(resumeId, { skillsToAdd = [], skillsToRemove = [] }) {
-    return apiClient.post(`/latex/${resumeId}/apply-skills`, {
-      skillsToAdd,
-      skillsToRemove,
-    });
-  },
-  exportTex(resumeId) {
-    return apiClient.get(`/latex/${resumeId}/export/tex`, { responseType: 'blob' });
   },
   exportPdf(resumeId, latexCode) {
     return apiClient.post(

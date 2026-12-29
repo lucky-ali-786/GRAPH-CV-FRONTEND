@@ -10,10 +10,10 @@ import {
   User,
   History,
   LogOut,
-  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import GraphCVLogo from '../brand/GraphCVLogo';
+import SignOutDialog from '../ui/SignOutDialog';
 
 const PRIMARY_LINKS = [
   { label: 'Home', to: '/' },
@@ -35,6 +35,8 @@ export default function SiteNavbar() {
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const dropdownRef = useRef(null);
 
   useEffect(() => {
@@ -49,7 +51,7 @@ export default function SiteNavbar() {
       }
     };
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !signOutOpen) {
         setMenuOpen(false);
         setMobileOpen(false);
       }
@@ -60,7 +62,7 @@ export default function SiteNavbar() {
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, []);
+  }, [signOutOpen]);
 
   useEffect(() => {
     if (!mobileOpen) return undefined;
@@ -71,19 +73,24 @@ export default function SiteNavbar() {
     };
   }, [mobileOpen]);
 
-  const handleLogout = async () => {
+  const requestSignOut = () => {
     setMenuOpen(false);
     setMobileOpen(false);
-    await logout();
-    navigate('/');
+    setSignOutOpen(true);
   };
 
-  const creditsLabel =
-    user?.plan === 'PRO'
-      ? 'PRO'
-      : `${user?.credits ?? 0} Credits`;
+  const confirmSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await logout();
+      setSignOutOpen(false);
+      navigate('/', { replace: true });
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
-  const displayName = user?.name || user?.username || (user?.email ? user.email.split('@')[0] : 'Account');
+  const displayName = user?.name || (user?.email ? user.email.split('@')[0] : 'Account');
   const initials = displayName
     .split(/\s+/)
     .slice(0, 2)
@@ -171,15 +178,17 @@ export default function SiteNavbar() {
                   <div className="p-4 border-t border-white/[0.08] flex flex-col gap-2.5 shrink-0">
                     {user ? (
                       <>
-                        <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#111614] border border-white/[0.08]">
-                          <span className="text-xs text-[#EDEDED] truncate">{displayName}</span>
-                          <span className="font-mono text-[11px] text-[#3ECF8E] tabular-nums shrink-0">
-                            {creditsLabel}
-                          </span>
+                        <div className="flex flex-col gap-0.5 px-3 py-2 rounded-lg bg-[#111614] border border-white/[0.08]">
+                          <span className="text-xs font-medium text-[#EDEDED] truncate">{displayName}</span>
+                          {user.email && (
+                            <span className="font-mono text-[10.5px] text-[#5C6963] truncate">
+                              {user.email}
+                            </span>
+                          )}
                         </div>
                         <button
                           type="button"
-                          onClick={handleLogout}
+                          onClick={requestSignOut}
                           className="h-10 w-full rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-400 text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
                         >
                           <LogOut size={15} strokeWidth={1.65} />
@@ -272,7 +281,7 @@ export default function SiteNavbar() {
                     <span className="w-6 h-6 rounded-md bg-[#18201D] border border-[#3ECF8E]/25 flex items-center justify-center font-mono text-[10px] font-semibold text-[#3ECF8E]">
                       {initials || 'U'}
                     </span>
-                    <span className="max-w-[104px] truncate">{displayName}</span>
+                    <span className="max-w-[120px] truncate">{displayName}</span>
                     <ChevronDown
                       size={13}
                       strokeWidth={1.65}
@@ -299,16 +308,6 @@ export default function SiteNavbar() {
                               {user.email}
                             </p>
                           )}
-                        </div>
-
-                        <div className="px-3 py-2 mb-1 rounded-lg bg-[#070A09] border border-white/[0.06] flex items-center justify-between">
-                          <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[#8E9994]">
-                            <Sparkles size={11} strokeWidth={1.65} className="text-[#3ECF8E]" />
-                            Credits
-                          </span>
-                          <span className="font-mono text-xs font-medium text-[#3ECF8E] tabular-nums">
-                            {creditsLabel}
-                          </span>
                         </div>
 
                         <Link
@@ -341,7 +340,7 @@ export default function SiteNavbar() {
                           <button
                             type="button"
                             role="menuitem"
-                            onClick={handleLogout}
+                            onClick={requestSignOut}
                             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer transition-colors duration-150"
                           >
                             <LogOut size={14} strokeWidth={1.65} />
@@ -383,6 +382,13 @@ export default function SiteNavbar() {
       </header>
 
       {mobileDrawer}
+
+      <SignOutDialog
+        isOpen={signOutOpen}
+        onClose={() => setSignOutOpen(false)}
+        onConfirm={confirmSignOut}
+        isLoading={signingOut}
+      />
     </>
   );
 }

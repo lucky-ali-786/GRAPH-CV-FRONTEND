@@ -435,7 +435,7 @@ function AtsEnhancementScene({ mode = 'normal', prefersReduced }) {
       {isJd && (
         <div className="sm:w-[190px] rounded-xl bg-[#070A09] border border-[#3ECF8E]/25 p-4 flex flex-col justify-between gap-3 shrink-0">
           <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#3ECF8E]">
-            Marked for LaTeX
+            Suggested Skills
           </span>
           <div className="flex flex-col gap-2">
             {TARGET_CHECK_SKILLS.map((skill, idx) => {
@@ -463,7 +463,7 @@ function AtsEnhancementScene({ mode = 'normal', prefersReduced }) {
               );
             })}
           </div>
-          <span className="text-[10.5px] text-[#5C6963]">Ready to add in studio</span>
+          <span className="text-[10.5px] text-[#5C6963]">Edit in LaTeX Studio</span>
         </div>
       )}
     </div>
@@ -518,7 +518,7 @@ function LatexConvertScene({ prefersReduced }) {
 
       <div className="flex-1 w-full rounded-xl bg-[#070A09] border border-[#3ECF8E]/25 overflow-hidden">
         <div className="px-3 py-2 border-b border-white/[0.06] bg-[#0D1210] flex items-center justify-between">
-          <span className="font-mono text-[10px] text-[#8E9994]">resume.tex</span>
+          <span className="font-mono text-[10px] text-[#8E9994]">LaTeX Source</span>
           <span className="font-mono text-[9.5px] text-[#3ECF8E]">Converting</span>
         </div>
         <div className="p-3.5 font-mono text-[11px] leading-[1.9] min-h-[112px] flex flex-col">

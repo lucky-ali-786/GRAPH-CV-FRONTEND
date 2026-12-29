@@ -1,7 +1,19 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { toolsApi } from '../services/api';
+import { toolsApi, isAuthExpirySignal, triggerAuthExpiry } from '../services/api';
 
 const TERMINAL_STATUSES = new Set(['COMPLETED', 'FAILED']);
+const activeStreamCleanups = new Set();
+
+export function closeAllJobStreams() {
+  activeStreamCleanups.forEach((cleanup) => {
+    try {
+      cleanup();
+    } catch {
+      void 0;
+    }
+  });
+  activeStreamCleanups.clear();
+}
 
 export function useJobStream(jobId, { onComplete, onFail } = {}) {
   const [status, setStatus] = useState(null);
@@ -72,6 +84,14 @@ export function useJobStream(jobId, { onComplete, onFail } = {}) {
       }
     };
 
+    const forceClose = () => {
+      cancelled = true;
+      finalizedRef.current = true;
+      stopTimers();
+    };
+
+    activeStreamCleanups.add(forceClose);
+
     clockTimer = setInterval(() => {
       if (!cancelled && !finalizedRef.current && startRef.current) {
         setElapsedMs(Date.now() - startRef.current);
@@ -82,6 +102,14 @@ export function useJobStream(jobId, { onComplete, onFail } = {}) {
       if (cancelled || !raw) return;
       const data = raw.data && typeof raw.data === 'object' ? raw.data : raw;
       const nextStatus = data.status ? String(data.status).toUpperCase() : null;
+      const rawErr = data.error || data.result?.error || '';
+      const rawCode = data.code || data.result?.code || '';
+
+      if (isAuthExpirySignal(data.statusCode, rawErr, rawCode)) {
+        forceClose();
+        triggerAuthExpiry();
+        return;
+      }
 
       if (nextStatus) setStatus(nextStatus);
       if (Array.isArray(data.nodeProgress)) {
@@ -99,7 +127,7 @@ export function useJobStream(jobId, { onComplete, onFail } = {}) {
 
       if (data.metrics) setMetrics(data.metrics);
       if (data.result !== undefined) setResult(data.result);
-      if (data.error || data.result?.error) setError(data.error || data.result?.error);
+      if (rawErr) setError(rawErr);
       setJobData((prev) => ({ ...(prev || {}), ...data }));
 
       if (nextStatus && TERMINAL_STATUSES.has(nextStatus) && !finalizedRef.current) {
@@ -126,6 +154,11 @@ export function useJobStream(jobId, { onComplete, onFail } = {}) {
           const payload = await toolsApi.getJob(jobId);
           applyPayload(payload);
         } catch (err) {
+          if (err?.isAuthExpired || isAuthExpirySignal(err?.status, err?.message, err?.code)) {
+            forceClose();
+            triggerAuthExpiry();
+            return;
+          }
           if (!cancelled && err.status === 404) {
             finalizedRef.current = true;
             setError(err.message || 'Job not found');
@@ -176,6 +209,7 @@ export function useJobStream(jobId, { onComplete, onFail } = {}) {
     return () => {
       cancelled = true;
       stopTimers();
+      activeStreamCleanups.delete(forceClose);
     };
   }, [jobId, reset]);
 

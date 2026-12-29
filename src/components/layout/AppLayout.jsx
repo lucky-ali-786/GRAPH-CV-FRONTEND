@@ -1,6 +1,7 @@
 import React from 'react';
 import { Outlet } from 'react-router-dom';
 import SiteNavbar from './SiteNavbar';
+import { ActiveJobsBar } from '../../context/JobQueueContext';
 
 export default function AppLayout({ children }) {
   return (
@@ -10,6 +11,7 @@ export default function AppLayout({ children }) {
       <SiteNavbar />
 
       <main className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-7 md:py-9">
+        <ActiveJobsBar />
         {children ?? <Outlet />}
       </main>
     </div>

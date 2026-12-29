@@ -203,6 +203,7 @@ export default function HistoryPage() {
       setTotalCount(resolvedTotal);
       setTotalPages(Math.max(1, resolvedPages));
     } catch (err) {
+      if (err?.isAuthExpired) return;
       setError(err.message || 'Failed to load run history');
       toast({ title: 'Failed to load run history', description: err.message, tone: 'error' });
     } finally {
