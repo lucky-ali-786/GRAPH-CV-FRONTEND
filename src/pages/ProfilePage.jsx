@@ -28,6 +28,9 @@ import { useToast } from '../components/ui/ToastProvider';
 import { ProfileSkeleton } from '../components/ui/Skeleton';
 import ResumeProcessingStage from '../components/ui/ResumeProcessingStage';
 import SignOutDialog from '../components/ui/SignOutDialog';
+import { GridBand, HairlineGrid } from '../components/ui/GridLayout';
+import GridButton from '../components/ui/GridButton';
+import GridButtonGroup from '../components/ui/GridButtonGroup';
 import {
   SKILL_CATEGORIES,
   groupSkillsByCategory,
@@ -333,15 +336,11 @@ export default function ProfilePage() {
   if (loadError) {
     return (
       <div className="glass-card rounded-2xl p-10 text-center flex flex-col items-center gap-3">
-        <AlertCircle size={20} strokeWidth={1.75} className="text-rose-400" />
+        <AlertCircle size={20} strokeWidth={1.75} className="text-[#F43F5E]" />
         <p className="text-sm text-[#EDEDED]">{loadError}</p>
-        <button
-          type="button"
-          onClick={() => loadProfile()}
-          className="h-9 px-4 rounded-xl bg-[#3ECF8E] text-[#06130E] text-xs font-semibold cursor-pointer"
-        >
+        <GridButton variant="primary" size="sm" onClick={() => loadProfile()}>
           Retry
-        </button>
+        </GridButton>
       </div>
     );
   }
@@ -358,103 +357,119 @@ export default function ProfilePage() {
     .toUpperCase();
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="glass-card rounded-2xl p-6 flex flex-col gap-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="w-14 h-14 rounded-2xl glass-well border border-white/[0.1] flex items-center justify-center font-mono text-base font-semibold text-[#3ECF8E] shrink-0">
-              {initials}
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.03em] text-[#EDEDED] truncate">
-                {displayName}
-              </h1>
-              {profileUser?.email && (
-                <p className="font-mono text-xs text-[#8E9994] mt-1 truncate">
-                  {profileUser.email}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <span className="h-8 px-3 rounded-lg glass-well inline-flex items-center font-mono text-xs tabular-nums text-[#8E9994]">
-              {resumes.length} {resumes.length === 1 ? 'Resume' : 'Resumes'}
-            </span>
-            <button
-              type="button"
-              onClick={() => setEditingProfile((prev) => !prev)}
-              className="h-8 px-3 rounded-lg bg-[#18201D] border border-white/[0.1] hover:border-[#3ECF8E]/30 text-xs font-medium text-[#EDEDED] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-            >
-              <Pencil size={12} strokeWidth={1.75} />
-              <span>{editingProfile ? 'Cancel' : 'Edit Profile'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSignOutOpen(true)}
-              className="h-8 px-3 rounded-lg bg-rose-500/10 border border-rose-500/25 hover:bg-rose-500/18 text-xs font-medium text-rose-400 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-            >
-              <LogOut size={12} strokeWidth={1.75} />
-              <span>Sign Out</span>
-            </button>
-          </div>
-        </div>
-
-        <AnimatePresence>
-          {editingProfile && (
-            <motion.form
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18 }}
-              onSubmit={handleSaveProfile}
-              className="pt-4 border-t border-white/[0.06] flex flex-col sm:flex-row gap-3 sm:items-end"
-            >
-              <div className="flex-1 flex flex-col gap-1">
-                <label
-                  htmlFor="profile-name-input"
-                  className="font-mono text-[10.5px] uppercase tracking-wider text-[#5C6963]"
-                >
-                  Name
-                </label>
-                <input
-                  id="profile-name-input"
-                  type="text"
-                  required
-                  value={profileName}
-                  onChange={(e) => setProfileName(e.target.value)}
-                  className="glass-well h-10 rounded-xl px-3 text-sm text-[#EDEDED] focus:border-[#3ECF8E]/40 focus:outline-none"
-                />
+    <div className="flex flex-col flex-1">
+      <GridBand crosshairs className="bg-[#0A0D0C] overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-arch-grid mask-radial-fade opacity-65"
+        />
+        <div className="relative z-10 px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="w-14 h-14 rounded-lg glass-well border border-white/[0.1] flex items-center justify-center font-mono text-base font-semibold text-[#3ECF8E] shrink-0">
+                {initials}
               </div>
-              <button
-                type="submit"
-                disabled={savingProfile}
-                className="h-10 px-5 rounded-xl bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-colors shrink-0"
-              >
-                {savingProfile ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} strokeWidth={2.2} />}
-                <span>Save Changes</span>
-              </button>
-            </motion.form>
-          )}
-        </AnimatePresence>
-      </div>
+              <div className="min-w-0">
+                <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#3ECF8E] block mb-1">
+                  Profile &amp; Vault
+                </span>
+                <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#EDEDED] truncate">
+                  {displayName}
+                </h1>
+                {profileUser?.email && (
+                  <p className="font-mono text-xs text-[#8E9994] mt-1 truncate">
+                    {profileUser.email}
+                  </p>
+                )}
+              </div>
+            </div>
 
-      <section className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <span className="h-8 px-3 rounded-[4px] glass-well inline-flex items-center font-mono text-xs tabular-nums text-[#8E9994]">
+                {resumes.length} {resumes.length === 1 ? 'Resume' : 'Resumes'}
+              </span>
+              <GridButtonGroup ariaLabel="Account actions">
+                <GridButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setEditingProfile((prev) => !prev)}
+                  leftIcon={Pencil}
+                >
+                  {editingProfile ? 'Cancel' : 'Edit Profile'}
+                </GridButton>
+                <GridButton
+                  variant="danger"
+                  size="sm"
+                  onClick={() => setSignOutOpen(true)}
+                  leftIcon={LogOut}
+                  leftIconEffect="logout"
+                >
+                  Sign Out
+                </GridButton>
+              </GridButtonGroup>
+            </div>
+          </div>
+
+          <AnimatePresence>
+            {editingProfile && (
+              <motion.form
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18 }}
+                onSubmit={handleSaveProfile}
+                className="pt-4 border-t border-white/[0.07] flex flex-col sm:flex-row gap-3 sm:items-end"
+              >
+                <div className="flex-1 flex flex-col gap-1">
+                  <label
+                    htmlFor="profile-name-input"
+                    className="font-mono text-[10.5px] uppercase tracking-wider text-[#5C6963]"
+                  >
+                    Name
+                  </label>
+                  <input
+                    id="profile-name-input"
+                    type="text"
+                    required
+                    value={profileName}
+                    onChange={(e) => setProfileName(e.target.value)}
+                    className="glass-well h-10 rounded-lg px-3 text-sm text-[#EDEDED] focus:border-[#3ECF8E]/40 focus:outline-none"
+                  />
+                </div>
+                <GridButton
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  loading={savingProfile}
+                  leftIcon={Check}
+                  className="shrink-0"
+                >
+                  Save Changes
+                </GridButton>
+              </motion.form>
+            )}
+          </AnimatePresence>
+        </div>
+      </GridBand>
+
+      <GridBand crosshairs>
+        <div className="px-4 sm:px-6 lg:px-8 py-5 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3 bg-[#0A0D0C]">
           <div>
-            <h2 className="text-xl font-semibold tracking-[-0.02em] text-[#EDEDED]">My Resumes</h2>
+            <h2 className="font-display text-xl font-semibold text-[#EDEDED]">My Resumes</h2>
             <p className="text-xs text-[#8E9994] mt-0.5">
               Upload multiple resumes anytime — skills extract in the background without blocking your workspace.
             </p>
           </div>
-          <button
-            type="button"
+          <GridButton
+            variant="glass"
+            size="sm"
             onClick={() => setUploadOpen((prev) => !prev)}
-            className="h-9 px-4 rounded-xl bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            leftIcon={Upload}
+            leftIconEffect="upload"
+            className="h-9 px-4"
           >
-            <Upload size={14} strokeWidth={1.8} />
-            <span>{uploadOpen ? 'Hide Uploader' : 'Upload Resume'}</span>
-          </button>
+            {uploadOpen ? 'Hide Uploader' : 'Upload Resume'}
+          </GridButton>
         </div>
 
         <AnimatePresence>
@@ -465,7 +480,7 @@ export default function ProfilePage() {
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.2 }}
               onSubmit={handleUploadResume}
-              className="glass-card rounded-2xl p-5 flex flex-col gap-4"
+              className="border-b border-white/[0.07] bg-[#111614]/60 px-4 sm:px-6 lg:px-8 py-5 flex flex-col gap-4"
             >
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
                 <div className="md:col-span-5 flex flex-col gap-1.5">
@@ -480,7 +495,7 @@ export default function ProfilePage() {
                       setUploadError('');
                       setUploadFile(e.target.files?.[0] || null);
                     }}
-                    className="glass-well h-10 rounded-xl px-3 py-2 text-xs text-[#8E9994] file:mr-3 file:rounded-md file:border-0 file:bg-[#3ECF8E] file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-[#06130E] cursor-pointer"
+                    className="glass-well h-10 rounded-lg px-3 py-2 text-xs text-[#8E9994] file:mr-3 file:rounded-md file:border-0 file:bg-[#3ECF8E] file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-[#06130E] cursor-pointer"
                   />
                 </div>
                 <div className="md:col-span-4 flex flex-col gap-1.5">
@@ -492,30 +507,33 @@ export default function ProfilePage() {
                     value={uploadName}
                     onChange={(e) => setUploadName(e.target.value)}
                     placeholder="resume-1"
-                    className="glass-well h-10 rounded-xl px-3 text-sm text-[#EDEDED] placeholder:text-[#5C6963] focus:border-[#3ECF8E]/40 focus:outline-none"
+                    className="glass-well h-10 rounded-lg px-3 text-sm text-[#EDEDED] placeholder:text-[#5C6963] focus:border-[#3ECF8E]/40 focus:outline-none"
                   />
                 </div>
                 <div className="md:col-span-3 flex items-center gap-2">
-                  <button
+                  <GridButton
                     type="submit"
-                    disabled={uploading}
-                    className="flex-1 h-10 px-4 rounded-xl bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                    variant="primary"
+                    size="md"
+                    loading={uploading}
+                    leftIcon={Upload}
+                    leftIconEffect="upload"
+                    className="flex-1 text-xs"
                   >
-                    {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={13} strokeWidth={1.8} />}
-                    <span>{uploading ? 'Queuing...' : 'Queue Upload'}</span>
-                  </button>
-                  <button
-                    type="button"
+                    {uploading ? 'Queuing...' : 'Queue Upload'}
+                  </GridButton>
+                  <GridButton
+                    variant="icon"
+                    size="lg"
                     onClick={() => setUploadOpen(false)}
                     aria-label="Close uploader"
-                    className="h-10 w-10 rounded-xl glass-well flex items-center justify-center text-[#8E9994] hover:text-[#EDEDED] cursor-pointer"
-                  >
-                    <X size={15} strokeWidth={1.75} />
-                  </button>
+                    leftIcon={X}
+                    leftIconEffect="close"
+                  />
                 </div>
               </div>
               {uploadError && (
-                <p className="text-xs text-rose-400 flex items-center gap-1.5">
+                <p className="text-xs text-[#F43F5E] flex items-center gap-1.5">
                   <AlertCircle size={13} strokeWidth={1.75} />
                   <span>{uploadError}</span>
                 </p>
@@ -525,7 +543,7 @@ export default function ProfilePage() {
         </AnimatePresence>
 
         {resumes.length === 0 ? (
-          <div className="glass-card rounded-2xl p-12 text-center flex flex-col items-center gap-3">
+          <div className="bg-dot-matrix bg-[#070A09] px-4 py-14 text-center flex flex-col items-center gap-3">
             <FileImage size={24} strokeWidth={1.75} className="text-[#5C6963]" />
             <p className="text-sm text-[#EDEDED]">No resumes uploaded yet.</p>
             <p className="text-xs text-[#8E9994] max-w-sm">
@@ -533,7 +551,7 @@ export default function ProfilePage() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <HairlineGrid colsClass="grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
             {resumes.map((resume) => {
               const id = resume._id;
               const liveJobId = activeExtractJobs[id];
@@ -543,8 +561,8 @@ export default function ProfilePage() {
               const skillCount = getSkillCount(resume);
 
               return (
-                <div key={id} className="glass-card rounded-2xl p-4 flex flex-col gap-3.5">
-                  <div className="relative h-40 w-full rounded-xl overflow-hidden">
+                <div key={id} className="bg-[#0A0D0C] hover:bg-[#111614] p-5 flex flex-col gap-3.5 transition-colors duration-150">
+                  <div className="relative h-40 w-full rounded-lg overflow-hidden">
                     {isExtracting ? (
                       <ResumeProcessingStage variant="skill-extract" compact />
                     ) : (
@@ -584,14 +602,14 @@ export default function ProfilePage() {
                           }}
                           className="glass-well flex-1 h-8 rounded-lg px-2.5 text-xs text-[#EDEDED]"
                         />
-                        <button
-                          type="button"
+                        <GridButton
+                          variant="glass"
+                          size="sm"
                           onClick={() => handleRenameResume(id)}
                           aria-label="Confirm rename"
-                          className="h-8 w-8 rounded-lg bg-[#3ECF8E]/12 border border-[#3ECF8E]/30 text-[#3ECF8E] flex items-center justify-center cursor-pointer"
-                        >
-                          <Check size={13} strokeWidth={2} />
-                        </button>
+                          leftIcon={Check}
+                          className="w-8 px-0"
+                        />
                       </div>
                     ) : (
                       <>
@@ -599,45 +617,48 @@ export default function ProfilePage() {
                           {resume.name || 'Untitled Resume'}
                         </h3>
                         <div className="flex items-center gap-1 shrink-0 relative">
-                          <button
-                            type="button"
+                          <GridButton
+                            variant="icon"
+                            size="sm"
                             aria-label="Rename resume"
                             onClick={() => {
                               setRenamingId(id);
                               setRenameValue(resume.name || '');
                             }}
-                            className="h-7 w-7 rounded-lg bg-[#18201D] hover:border-[#3ECF8E]/30 border border-transparent flex items-center justify-center text-[#8E9994] hover:text-[#EDEDED] cursor-pointer transition-colors"
-                          >
-                            <Pencil size={12} strokeWidth={1.75} />
-                          </button>
-                          <button
-                            type="button"
+                            leftIcon={Pencil}
+                            className="w-7 h-7"
+                          />
+                          <GridButton
+                            variant="icon"
+                            size="sm"
                             aria-label="Delete resume"
                             onClick={() => setConfirmDeleteId(confirmDeleteId === id ? null : id)}
-                            className="h-7 w-7 rounded-lg bg-[#18201D] hover:bg-rose-500/15 flex items-center justify-center text-[#8E9994] hover:text-rose-400 cursor-pointer transition-colors"
-                          >
-                            <Trash2 size={12} strokeWidth={1.75} />
-                          </button>
+                            leftIcon={Trash2}
+                            leftIconEffect="wiggle"
+                            className="w-7 h-7 hover:text-[#F43F5E] hover:border-[#F43F5E]/45"
+                          />
 
                           {confirmDeleteId === id && (
-                            <div className="absolute right-0 top-9 z-20 w-44 glass-elevated rounded-xl p-2.5 flex flex-col gap-2">
+                            <div className="absolute right-0 top-9 z-20 w-48 glass-elevated rounded-[6px] p-2.5 flex flex-col gap-2">
                               <p className="text-[11.5px] text-[#EDEDED]">Delete this resume?</p>
-                              <div className="flex gap-1.5">
-                                <button
-                                  type="button"
+                              <GridButtonGroup fullWidth ariaLabel="Confirm delete resume">
+                                <GridButton
+                                  variant="danger"
+                                  size="sm"
                                   onClick={() => handleDeleteResume(id)}
-                                  className="flex-1 h-7 rounded-lg bg-rose-500/20 border border-rose-500/35 text-[11px] font-medium text-rose-400 cursor-pointer"
+                                  className="flex-1 h-7 text-[11px]"
                                 >
                                   Delete
-                                </button>
-                                <button
-                                  type="button"
+                                </GridButton>
+                                <GridButton
+                                  variant="secondary"
+                                  size="sm"
                                   onClick={() => setConfirmDeleteId(null)}
-                                  className="flex-1 h-7 rounded-lg bg-[#18201D] text-[11px] text-[#8E9994] cursor-pointer"
+                                  className="flex-1 h-7 text-[11px]"
                                 >
                                   Cancel
-                                </button>
-                              </div>
+                                </GridButton>
+                              </GridButtonGroup>
                             </div>
                           )}
                         </div>
@@ -654,20 +675,22 @@ export default function ProfilePage() {
                         onFail={handleExtractionFail}
                       />
                     ) : extractionStatus === 'FAILED' ? (
-                      <button
-                        type="button"
+                      <GridButton
+                        variant="danger"
+                        size="sm"
                         onClick={() => handleRetryExtraction(id)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 font-mono text-[10px] text-rose-400 cursor-pointer"
+                        leftIcon={RefreshCw}
+                        leftIconEffect="spin"
+                        className="h-6 px-2 font-mono text-[10px]"
                       >
-                        <RefreshCw size={10} strokeWidth={2} />
-                        <span>Retry Extraction</span>
-                      </button>
+                        Retry Extraction
+                      </GridButton>
                     ) : extractionStatus === 'READY' ? (
                       <span className="px-2 py-0.5 rounded-md bg-[#3ECF8E]/12 border border-[#3ECF8E]/30 font-mono text-[10px] text-[#3ECF8E] tabular-nums">
                         Skills Ready · {skillCount}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 font-mono text-[10px] text-amber-400">
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#F59E0B]/15 border border-[#F59E0B]/30 font-mono text-[10px] text-[#F59E0B]">
                         <Loader2 size={10} className="animate-spin" />
                         <span>Processing skills...</span>
                       </span>
@@ -684,47 +707,64 @@ export default function ProfilePage() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-white/[0.06]">
-                    <Link
-                      to={`/evaluate?resumeId=${encodeURIComponent(id)}`}
-                      className="h-8 rounded-lg glass-well hover:border-[#3ECF8E]/30 text-[11.5px] font-medium text-[#EDEDED] inline-flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <ScanSearch size={12} strokeWidth={1.75} className="text-[#3ECF8E]" />
-                      <span>ATS Score</span>
-                    </Link>
-                    <Link
-                      to={`/enhance?resumeId=${encodeURIComponent(id)}`}
-                      className="h-8 rounded-lg glass-well hover:border-[#3ECF8E]/30 text-[11.5px] font-medium text-[#EDEDED] inline-flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <Sparkles size={12} strokeWidth={1.75} className="text-[#3ECF8E]" />
-                      <span>Enhance</span>
-                    </Link>
-                    <Link
-                      to={`/latex?resumeId=${encodeURIComponent(id)}`}
-                      className="h-8 rounded-lg glass-well hover:border-[#3ECF8E]/30 text-[11.5px] font-medium text-[#EDEDED] inline-flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <FileCode2 size={12} strokeWidth={1.75} className="text-[#3ECF8E]" />
-                      <span>LaTeX Studio</span>
-                    </Link>
-                    <Link
-                      to={`/roast?resumeId=${encodeURIComponent(id)}`}
-                      className="h-8 rounded-lg glass-well hover:border-[#3ECF8E]/30 text-[11.5px] font-medium text-[#EDEDED] inline-flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <Flame size={12} strokeWidth={1.75} className="text-amber-400" />
-                      <span>Roast</span>
-                    </Link>
+                  <div className="pt-2 border-t border-white/[0.06]">
+                    <div className="grid grid-cols-2 gap-px bg-white/[0.08] border border-white/[0.08] rounded-[4px] overflow-hidden">
+                      <GridButton
+                        as={Link}
+                        to={`/evaluate?resumeId=${encodeURIComponent(id)}`}
+                        variant="cell"
+                        size="sm"
+                        leftIcon={ScanSearch}
+                        className="h-8 justify-center text-[11.5px]"
+                      >
+                        ATS Score
+                      </GridButton>
+                      <GridButton
+                        as={Link}
+                        to={`/enhance?resumeId=${encodeURIComponent(id)}`}
+                        variant="cell"
+                        size="sm"
+                        leftIcon={Sparkles}
+                        leftIconEffect="spark"
+                        className="h-8 justify-center text-[11.5px]"
+                      >
+                        Enhance
+                      </GridButton>
+                      <GridButton
+                        as={Link}
+                        to={`/latex?resumeId=${encodeURIComponent(id)}`}
+                        variant="cell"
+                        size="sm"
+                        leftIcon={FileCode2}
+                        leftIconEffect="file"
+                        className="h-8 justify-center text-[11.5px]"
+                      >
+                        LaTeX Studio
+                      </GridButton>
+                      <GridButton
+                        as={Link}
+                        to={`/roast?resumeId=${encodeURIComponent(id)}`}
+                        variant="cell"
+                        size="sm"
+                        leftIcon={Flame}
+                        leftIconEffect="spark"
+                        className="h-8 justify-center text-[11.5px]"
+                      >
+                        Roast
+                      </GridButton>
+                    </div>
                   </div>
                 </div>
               );
             })}
-          </div>
+          </HairlineGrid>
         )}
-      </section>
+      </GridBand>
 
-      <section className="glass-card rounded-2xl p-6 flex flex-col gap-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/[0.06] pb-4">
+      <GridBand crosshairs borderBottom={false} className="bg-[#0A0D0C]">
+        <div className="px-4 sm:px-6 lg:px-8 py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/[0.07]">
           <div>
-            <h2 className="text-xl font-semibold tracking-[-0.02em] text-[#EDEDED]">
+            <h2 className="font-display text-xl font-semibold text-[#EDEDED]">
               Profile Skills
             </h2>
             <p className="text-xs text-[#8E9994] mt-0.5">
@@ -752,18 +792,20 @@ export default function ProfilePage() {
                 </option>
               ))}
             </select>
-            <button
+            <GridButton
               type="submit"
-              disabled={addingSkill}
-              className="h-9 px-3.5 rounded-lg bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors"
+              variant="primary"
+              size="sm"
+              loading={addingSkill}
+              leftIcon={Plus}
+              className="h-9 px-3.5"
             >
-              <Plus size={13} strokeWidth={2.2} />
-              <span>Add Skill</span>
-            </button>
+              Add Skill
+            </GridButton>
           </form>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 md:grid-cols-2 gap-6">
           {SKILL_CATEGORIES.map((category) => {
             const list = groupedSkills.get(category) || [];
             if (list.length === 0) return null;
@@ -790,7 +832,7 @@ export default function ProfilePage() {
                           animate={{ opacity: 1, scale: 1 }}
                           exit={{ opacity: 0, scale: 0.9 }}
                           transition={{ duration: 0.16 }}
-                          className="group inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg glass-well font-mono text-[11.5px] text-[#EDEDED] hover:border-[#3ECF8E]/30"
+                          className="group inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[5px] glass-well font-mono text-[11.5px] text-[#EDEDED] hover:border-[#3ECF8E]/30"
                         >
                           <span
                             title={isExtracted ? 'Auto-extracted' : 'Manual'}
@@ -803,7 +845,7 @@ export default function ProfilePage() {
                             type="button"
                             onClick={() => handleDeleteSkill(name)}
                             aria-label={`Remove ${name}`}
-                            className="text-[#5C6963] hover:text-rose-400 opacity-60 group-hover:opacity-100 cursor-pointer transition-colors"
+                            className="text-[#5C6963] hover:text-[#F43F5E] opacity-60 group-hover:opacity-100 cursor-pointer transition-colors"
                           >
                             <X size={11} strokeWidth={2} />
                           </button>
@@ -818,11 +860,11 @@ export default function ProfilePage() {
         </div>
 
         {userSkills.length === 0 && (
-          <p className="text-xs text-[#5C6963] py-2">
+          <p className="text-xs text-[#5C6963] px-4 sm:px-6 lg:px-8 pb-6">
             No skills saved yet. Upload a resume above or add skills manually.
           </p>
         )}
-      </section>
+      </GridBand>
 
       {typeof document !== 'undefined' &&
         createPortal(
@@ -846,14 +888,14 @@ export default function ProfilePage() {
                     <span className="text-sm font-medium text-[#EDEDED] truncate">
                       {lightboxResume.name || 'Resume Preview'}
                     </span>
-                    <button
-                      type="button"
+                    <GridButton
+                      variant="icon"
+                      size="sm"
                       onClick={() => setLightboxResume(null)}
                       aria-label="Close preview"
-                      className="h-8 w-8 rounded-lg bg-[#18201D] border border-white/[0.08] flex items-center justify-center text-[#8E9994] hover:text-[#EDEDED] cursor-pointer"
-                    >
-                      <X size={15} strokeWidth={1.75} />
-                    </button>
+                      leftIcon={X}
+                      leftIconEffect="close"
+                    />
                   </div>
                   <div className="p-4 overflow-y-auto bg-[#070A09] flex items-center justify-center">
                     <img

@@ -29,6 +29,9 @@ import {
 import SegmentedControl from '../components/ui/SegmentedControl';
 import LiveAgentPipeline from '../components/ui/LiveAgentPipeline';
 import { HistoryListSkeleton } from '../components/ui/Skeleton';
+import { WorkspaceHeaderBand } from '../components/ui/GridLayout';
+import GridButton from '../components/ui/GridButton';
+import GridButtonGroup from '../components/ui/GridButtonGroup';
 import { AtsReportView } from './AtsEvaluatorPage';
 import { EnhancerReportView } from './EnhancerPage';
 import { RoastReportView } from './RoasterPage';
@@ -46,9 +49,9 @@ function getStatusPillClass(status) {
   if (isTerminalSuccess(status)) return 'bg-[#3ECF8E]/12 border-[#3ECF8E]/30 text-[#3ECF8E]';
   const normalized = normalizeStatus(status);
   if (normalized === 'active' || normalized === 'running' || normalized === 'processing') {
-    return 'bg-amber-500/15 border-amber-500/30 text-amber-400';
+    return 'bg-[#F59E0B]/15 border-[#F59E0B]/30 text-[#F59E0B]';
   }
-  if (isTerminalFailure(status)) return 'bg-rose-500/15 border-rose-500/30 text-rose-400';
+  if (isTerminalFailure(status)) return 'bg-[#F43F5E]/15 border-[#F43F5E]/30 text-[#F43F5E]';
   return 'bg-white/[0.04] border-white/[0.08] text-[#8E9994]';
 }
 
@@ -125,14 +128,15 @@ function JobDetailDrawer({ job, onClose, onJobUpdated }) {
             </h2>
           </div>
 
-          <button
-            type="button"
+          <GridButton
+            variant="icon"
+            size="md"
             onClick={onClose}
             aria-label="Close detail view"
-            className="w-9 h-9 rounded-lg border border-white/[0.1] bg-[#18201D]/60 hover:bg-[#18201D] hover:border-[#3ECF8E]/30 text-[#8E9994] hover:text-[#EDEDED] inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" strokeWidth={1.65} />
-          </button>
+            leftIcon={X}
+            leftIconEffect="close"
+            className="shrink-0"
+          />
         </div>
 
         <div className="flex-1 overflow-y-auto p-6">
@@ -151,8 +155,8 @@ function JobDetailDrawer({ job, onClose, onJobUpdated }) {
               </div>
             </div>
           ) : isTerminalFailure(resolvedStatus) ? (
-            <div className="glass-card rounded-2xl p-6 border-rose-500/30 flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" strokeWidth={1.65} />
+            <div className="glass-card rounded-2xl p-6 border-[#F43F5E]/30 flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-[#F43F5E] shrink-0 mt-0.5" strokeWidth={1.65} />
               <div>
                 <h3 className="text-sm font-medium text-[#EDEDED]">Run failed</h3>
                 <p className="text-xs text-[#8E9994] mt-1">{resolvedError || 'No error message recorded.'}</p>
@@ -253,40 +257,35 @@ export default function HistoryPage() {
   );
 
   return (
-    <div className="flex flex-col gap-6 max-w-5xl mx-auto">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1.5">
-          <span className="font-mono text-[11px] uppercase tracking-wider text-[#5C6963]">
-            Execution Log
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.03em] text-[#EDEDED]">
-            History
-          </h1>
-          <p className="text-sm text-[#8E9994]">
-            Inspect completed ATS audits, bullet enhancements, and roasts — or attach live to active jobs.
-          </p>
-        </div>
-
-        <SegmentedControl
-          options={FILTER_OPTIONS}
-          value={filter}
-          onChange={handleFilterChange}
-          layoutId="history-filter-tabs"
-        />
-      </div>
+    <div className="flex flex-col flex-1">
+      <WorkspaceHeaderBand
+        eyebrow="Execution Log"
+        title="History"
+        description="Inspect completed ATS audits, bullet enhancements, and roasts — or attach live to active jobs."
+        right={
+          <SegmentedControl
+            options={FILTER_OPTIONS}
+            value={filter}
+            onChange={handleFilterChange}
+            layoutId="history-filter-tabs"
+          />
+        }
+      />
 
       {error && (
-        <div className="glass-card rounded-2xl p-4 border-rose-500/30 flex items-center gap-2.5 text-xs text-rose-300">
+        <div className="border-b border-white/[0.07] bg-[#F43F5E]/10 px-4 sm:px-6 lg:px-8 py-3.5 flex items-center gap-2.5 text-xs text-[#F43F5E]">
           <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.65} />
           <span>{error}</span>
         </div>
       )}
 
       {loading ? (
-        <HistoryListSkeleton />
+        <div className="px-4 sm:px-6 lg:px-8 py-6">
+          <HistoryListSkeleton />
+        </div>
       ) : items.length === 0 ? (
-        <div className="glass-card rounded-2xl p-10 text-center flex flex-col items-center">
-          <div className="w-11 h-11 rounded-xl bg-[#18201D] border border-white/[0.08] flex items-center justify-center mb-3">
+        <div className="flex-1 px-4 sm:px-6 lg:px-8 py-16 text-center flex flex-col items-center justify-center">
+          <div className="w-11 h-11 rounded-lg bg-[#111614] border border-white/[0.08] flex items-center justify-center mb-3">
             <HistoryIcon className="w-5 h-5 text-[#5C6963]" strokeWidth={1.65} />
           </div>
           <h2 className="text-sm font-medium text-[#EDEDED]">No runs found</h2>
@@ -295,7 +294,7 @@ export default function HistoryPage() {
           </p>
         </div>
       ) : (
-        <div className="flex flex-col gap-2.5">
+        <div className="divide-y divide-white/[0.07] border-b border-white/[0.07]">
           {items.map((job) => {
             const id = job.jobId || job._id || job.id;
             const badge = getHistoryBadge(job);
@@ -309,7 +308,7 @@ export default function HistoryPage() {
                 key={id}
                 type="button"
                 onClick={() => setSelectedJob(job)}
-                className="w-full text-left glass-card rounded-2xl p-4 hover:border-[#3ECF8E]/30 transition-colors flex flex-wrap sm:flex-nowrap items-center gap-4 cursor-pointer"
+                className="w-full text-left bg-[#0A0D0C] hover:bg-[#141A17] px-4 sm:px-6 lg:px-8 py-4 transition-colors flex flex-wrap sm:flex-nowrap items-center gap-4 cursor-pointer"
               >
                 <div className="w-11 h-14 rounded-lg border border-white/[0.08] bg-[#070A09] overflow-hidden shrink-0 flex items-center justify-center">
                   {thumb ? (
@@ -324,7 +323,7 @@ export default function HistoryPage() {
                     <span className="text-sm font-medium text-[#EDEDED] truncate">
                       {resumeName}
                     </span>
-                    <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-[#18201D] border border-white/[0.08] text-[#8E9994]">
+                    <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-[5px] bg-[#18201D] border border-white/[0.08] text-[#8E9994]">
                       {badge.label}
                     </span>
                   </div>
@@ -338,7 +337,7 @@ export default function HistoryPage() {
                   <span className="font-mono text-xs font-medium text-[#EDEDED] tabular-nums">
                     {metric}
                   </span>
-                  <span className={`font-mono text-[10px] uppercase px-2 py-0.5 rounded-md border ${getStatusPillClass(status)}`}>
+                  <span className={`font-mono text-[10px] uppercase px-2 py-0.5 rounded-[5px] border ${getStatusPillClass(status)}`}>
                     {status}
                   </span>
                 </div>
@@ -349,30 +348,34 @@ export default function HistoryPage() {
       )}
 
       {!loading && totalPages > 1 && (
-        <div className="flex items-center justify-between pt-2">
+        <div className="px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between border-b border-white/[0.07] bg-[#0A0D0C]">
           <span className="font-mono text-xs text-[#5C6963] tabular-nums">
             Page {page} of {totalPages} · {totalCount} runs
           </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
+          <GridButtonGroup ariaLabel="Pagination">
+            <GridButton
+              variant="secondary"
+              size="sm"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="h-9 px-3 rounded-lg border border-white/[0.1] bg-[#18201D]/60 hover:bg-[#18201D] hover:border-[#3ECF8E]/30 disabled:opacity-40 text-xs text-[#EDEDED] inline-flex items-center gap-1 transition-colors cursor-pointer"
+              leftIcon={ChevronLeft}
+              leftIconEffect="nudge-left"
+              className="h-9"
             >
-              <ChevronLeft className="w-3.5 h-3.5" strokeWidth={1.65} />
               Previous
-            </button>
-            <button
-              type="button"
+            </GridButton>
+            <GridButton
+              variant="secondary"
+              size="sm"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="h-9 px-3 rounded-lg border border-white/[0.1] bg-[#18201D]/60 hover:bg-[#18201D] hover:border-[#3ECF8E]/30 disabled:opacity-40 text-xs text-[#EDEDED] inline-flex items-center gap-1 transition-colors cursor-pointer"
+              rightIcon={ChevronRight}
+              rightIconEffect="nudge-right"
+              className="h-9"
             >
               Next
-              <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.65} />
-            </button>
-          </div>
+            </GridButton>
+          </GridButtonGroup>
         </div>
       )}
 

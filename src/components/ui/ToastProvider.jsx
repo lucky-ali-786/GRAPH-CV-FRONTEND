@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, AlertTriangle, AlertCircle, Info, X } from 'lucide-react';
+import GridButton from './GridButton';
 
 const ToastContext = createContext(null);
 
@@ -12,13 +13,13 @@ const TONE_MAP = {
   },
   warning: {
     icon: AlertTriangle,
-    border: 'border-amber-500/35',
-    text: 'text-amber-400',
+    border: 'border-[#F59E0B]/35',
+    text: 'text-[#F59E0B]',
   },
   error: {
     icon: AlertCircle,
-    border: 'border-rose-500/35',
-    text: 'text-rose-400',
+    border: 'border-[#F43F5E]/35',
+    text: 'text-[#F43F5E]',
   },
   info: {
     icon: Info,
@@ -73,14 +74,15 @@ export function ToastProvider({ children }) {
                     <p className="text-xs text-[#8E9994] mt-0.5 leading-relaxed">{item.description}</p>
                   )}
                 </div>
-                <button
-                  type="button"
+                <GridButton
+                  variant="icon"
+                  size="sm"
                   onClick={() => dismiss(item.id)}
                   aria-label="Dismiss notification"
-                  className="text-[#5C6963] hover:text-[#EDEDED] cursor-pointer transition-colors"
-                >
-                  <X size={13} strokeWidth={1.65} />
-                </button>
+                  leftIcon={X}
+                  leftIconEffect="close"
+                  className="w-6 h-6 border-transparent bg-transparent hover:bg-white/[0.06] shrink-0"
+                />
               </motion.div>
             );
           })}

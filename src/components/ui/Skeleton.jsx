@@ -78,7 +78,7 @@ export function AtsResultSkeleton() {
                   <Bone className="h-3 w-28" />
                   <Bone className="h-3 w-10" />
                 </div>
-                <Bone className="h-2 w-full rounded-full" />
+                <Bone className="h-2 w-full rounded-[3px]" />
               </div>
             ))}
           </div>

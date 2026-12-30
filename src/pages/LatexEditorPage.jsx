@@ -29,6 +29,8 @@ import { downloadBlob } from '../lib/formatters';
 import SegmentedControl from '../components/ui/SegmentedControl';
 import ResumeProcessingStage from '../components/ui/ResumeProcessingStage';
 import { LatexEditorSkeleton } from '../components/ui/Skeleton';
+import GridButton from '../components/ui/GridButton';
+import GridButtonGroup from '../components/ui/GridButtonGroup';
 
 const LATEX_DEFAULT_NODES = [
   'Reading Resume',
@@ -179,32 +181,24 @@ function ReimportConfirmDialog({ isOpen, onClose, onConfirm, isLoading = false }
             </div>
 
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2 border-t border-white/[0.06]">
-              <button
-                type="button"
+              <GridButton
+                variant="secondary"
+                size="md"
                 disabled={isLoading}
                 onClick={onClose}
-                className="h-10 px-4 rounded-xl bg-[#070A09] border border-white/[0.1] hover:border-white/[0.2] hover:bg-[#18201D] text-sm font-medium text-[#EDEDED] cursor-pointer disabled:opacity-50 transition-colors duration-150"
               >
                 Cancel
-              </button>
-              <button
-                type="button"
-                disabled={isLoading}
+              </GridButton>
+              <GridButton
+                variant="primary"
+                size="md"
+                loading={isLoading}
                 onClick={onConfirm}
-                className="h-10 px-4 rounded-xl bg-[#3ECF8E] hover:bg-[#4AD99A] text-sm font-semibold text-[#06130E] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 transition-colors duration-150"
+                leftIcon={RefreshCw}
+                leftIconEffect="spin"
               >
-                {isLoading ? (
-                  <>
-                    <Loader2 size={15} className="animate-spin" />
-                    <span>Re-importing...</span>
-                  </>
-                ) : (
-                  <>
-                    <RefreshCw size={14} strokeWidth={1.85} />
-                    <span>Re-import</span>
-                  </>
-                )}
-              </button>
+                {isLoading ? 'Re-importing...' : 'Re-import'}
+              </GridButton>
             </div>
           </motion.div>
         </motion.div>
@@ -647,12 +641,12 @@ export default function LatexEditorPage() {
     : 0;
 
   return (
-    <div className="flex flex-col gap-3.5">
-      <div className="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-col flex-1">
+      <div className="border-b border-white/[0.07] bg-[#0A0D0C] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          <div className="flex items-center gap-2 pr-2 border-r border-white/[0.08]">
+          <div className="flex items-center gap-2 pr-3 border-r border-white/[0.07]">
             <FileCode2 className="w-4 h-4 text-[#3ECF8E]" strokeWidth={1.75} />
-            <span className="text-sm font-medium text-[#EDEDED] whitespace-nowrap">LaTeX Studio</span>
+            <span className="font-display text-sm font-semibold text-[#EDEDED] whitespace-nowrap">LaTeX Studio</span>
           </div>
 
           <select
@@ -679,27 +673,31 @@ export default function LatexEditorPage() {
           </select>
 
           {selectedResume && hasDocument && (
-            <button
-              type="button"
+            <GridButton
+              variant="secondary"
+              size="sm"
               onClick={() => setReimportOpen(true)}
-              disabled={isConverting}
-              className="h-9 px-3 rounded-lg border border-white/[0.1] bg-[#070A09] hover:bg-[#18201D] hover:border-[#3ECF8E]/30 disabled:opacity-45 text-xs font-medium text-[#EDEDED] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              loading={isConverting}
+              leftIcon={RefreshCw}
+              leftIconEffect="spin"
+              className="h-9"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isConverting ? 'animate-spin text-[#3ECF8E]' : 'text-[#8E9994]'}`} strokeWidth={1.75} />
-              <span>{isConverting ? 'Re-importing...' : 'Re-import Resume'}</span>
-            </button>
+              {isConverting ? 'Re-importing...' : 'Re-import'}
+            </GridButton>
           )}
 
           {!hasDocument && selectedResume && (
-            <button
-              type="button"
+            <GridButton
+              variant="primary"
+              size="sm"
               onClick={() => handleImport({ force: false })}
-              disabled={isConverting}
-              className="h-9 px-3 rounded-lg bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] disabled:opacity-50 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              loading={isConverting}
+              leftIcon={RefreshCw}
+              leftIconEffect="spin"
+              className="h-9"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isConverting ? 'animate-spin' : ''}`} strokeWidth={1.75} />
-              <span>{isConverting ? 'Converting...' : 'Convert to LaTeX'}</span>
-            </button>
+              {isConverting ? 'Converting...' : 'Convert to LaTeX'}
+            </GridButton>
           )}
         </div>
 
@@ -712,7 +710,7 @@ export default function LatexEditorPage() {
                 className={`h-9 px-2.5 rounded-lg border font-mono text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                   validation.warnings.length === 0
                     ? 'bg-[#3ECF8E]/12 border-[#3ECF8E]/30 text-[#3ECF8E]'
-                    : 'bg-amber-500/15 border-amber-500/30 text-amber-400'
+                    : 'bg-[#F59E0B]/15 border-[#F59E0B]/30 text-[#F59E0B]'
                 }`}
               >
                 {validation.warnings.length === 0 ? (
@@ -738,16 +736,18 @@ export default function LatexEditorPage() {
                     className="absolute right-0 mt-2 w-72 glass-elevated rounded-xl p-3 z-40"
                   >
                     <div className="flex items-center justify-between mb-2">
-                      <span className="font-mono text-[10.5px] uppercase tracking-wider text-amber-400">
+                      <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#F59E0B]">
                         Syntax Warnings
                       </span>
-                      <button
-                        type="button"
+                      <GridButton
+                        variant="icon"
+                        size="sm"
                         onClick={() => setShowWarnings(false)}
-                        className="text-[#5C6963] hover:text-[#EDEDED] cursor-pointer"
-                      >
-                        <X className="w-3.5 h-3.5" strokeWidth={1.75} />
-                      </button>
+                        aria-label="Close warnings"
+                        leftIcon={X}
+                        leftIconEffect="close"
+                        className="w-6 h-6 border-transparent bg-transparent hover:bg-white/[0.06]"
+                      />
                     </div>
                     <ul className="space-y-1.5 max-h-48 overflow-y-auto">
                       {validation.warnings.map((warn, idx) => (
@@ -765,52 +765,52 @@ export default function LatexEditorPage() {
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => handleSave({ recompile: false })}
-            disabled={!hasDocument || saving}
-            className="h-9 px-3 rounded-lg border border-white/[0.1] bg-[#18201D]/60 hover:bg-[#18201D] hover:border-[#3ECF8E]/30 disabled:opacity-45 text-xs font-medium text-[#EDEDED] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            {justSaved ? (
-              <Check className="w-3.5 h-3.5 text-[#3ECF8E]" strokeWidth={2} />
-            ) : (
-              <Save className="w-3.5 h-3.5" strokeWidth={1.75} />
-            )}
-            <span>{justSaved ? 'Saved' : saving ? 'Saving...' : 'Save'}</span>
-            {isDirty && !justSaved && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
-          </button>
+          <GridButtonGroup ariaLabel="LaTeX editor actions">
+            <GridButton
+              variant="secondary"
+              size="sm"
+              onClick={() => handleSave({ recompile: false })}
+              disabled={!hasDocument}
+              loading={saving}
+              leftIcon={justSaved ? Check : Save}
+              leftIconEffect={justSaved ? 'pop' : 'file'}
+              className="h-9"
+            >
+              <span>{justSaved ? 'Saved' : saving ? 'Saving...' : 'Save'}</span>
+              {isDirty && !justSaved && <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />}
+            </GridButton>
 
-          <button
-            type="button"
-            onClick={() => {
-              setPreviewTab('pdf');
-              setMobilePane('preview');
-              compilePreview(selectedResumeId, code, { silent: false });
-            }}
-            disabled={!hasDocument || compiling}
-            className="h-9 px-3 rounded-lg border border-white/[0.1] bg-[#18201D]/60 hover:bg-[#18201D] hover:border-[#3ECF8E]/30 disabled:opacity-45 text-xs font-medium text-[#EDEDED] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            {compiling ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#3ECF8E]" strokeWidth={1.75} />
-            ) : (
-              <Play className="w-3.5 h-3.5 text-[#3ECF8E]" strokeWidth={1.75} />
-            )}
-            <span>{compiling ? 'Compiling...' : 'Compile Preview'}</span>
-          </button>
+            <GridButton
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setPreviewTab('pdf');
+                setMobilePane('preview');
+                compilePreview(selectedResumeId, code, { silent: false });
+              }}
+              disabled={!hasDocument}
+              loading={compiling}
+              leftIcon={Play}
+              leftIconEffect="pop"
+              className="h-9"
+            >
+              {compiling ? 'Compiling...' : 'Compile'}
+            </GridButton>
 
-          <button
-            type="button"
-            onClick={handleExportPdf}
-            disabled={!hasDocument || exportingPdf || compiling}
-            className="h-9 px-3.5 rounded-lg bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] disabled:opacity-45 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            {exportingPdf ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.9} />
-            ) : (
-              <FileDown className="w-3.5 h-3.5" strokeWidth={1.9} />
-            )}
-            <span>{exportingPdf ? 'Exporting...' : 'Export PDF'}</span>
-          </button>
+            <GridButton
+              variant="primary"
+              size="sm"
+              onClick={handleExportPdf}
+              disabled={!hasDocument || compiling}
+              loading={exportingPdf}
+              leftIcon={FileDown}
+              leftIconEffect="download"
+              metaSlot="PDF"
+              className="h-9"
+            >
+              {exportingPdf ? 'Exporting...' : 'Export'}
+            </GridButton>
+          </GridButtonGroup>
         </div>
       </div>
 
@@ -835,7 +835,7 @@ export default function LatexEditorPage() {
         )}
       </AnimatePresence>
 
-      <div className="lg:hidden">
+      <div className="lg:hidden border-b border-white/[0.07] px-4 py-2 bg-[#0A0D0C]">
         <SegmentedControl
           options={MOBILE_PANE_TABS}
           value={mobilePane}
@@ -846,9 +846,9 @@ export default function LatexEditorPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-white/[0.07] items-stretch flex-1">
         <div
-          className={`min-w-0 h-[calc(100vh-9rem)] min-h-[640px] rounded-2xl overflow-hidden border border-white/[0.08] bg-[#070A09] flex-col ${
+          className={`min-w-0 h-[calc(100vh-8rem)] min-h-[620px] overflow-hidden bg-[#070A09] flex-col ${
             mobilePane === 'editor' ? 'flex' : 'hidden lg:flex'
           }`}
         >
@@ -870,22 +870,21 @@ export default function LatexEditorPage() {
                   : 'Convert this resume once into editable LaTeX source with side-by-side live PDF preview.'}
               </p>
               {resumes.length === 0 ? (
-                <Link
-                  to="/profile"
-                  className="mt-5 h-9 px-4 rounded-lg bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-                >
+                <GridButton as={Link} to="/profile" variant="primary" size="sm" className="mt-5 h-9 px-4">
                   Open Profile Vault
-                </Link>
+                </GridButton>
               ) : (
-                <button
-                  type="button"
+                <GridButton
+                  variant="primary"
+                  size="sm"
                   onClick={() => handleImport({ force: false })}
-                  disabled={isConverting}
-                  className="mt-5 h-9 px-4 rounded-lg bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] disabled:opacity-50 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  loading={isConverting}
+                  leftIcon={RefreshCw}
+                  leftIconEffect="spin"
+                  className="mt-5 h-9 px-4"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isConverting ? 'animate-spin' : ''}`} strokeWidth={1.75} />
-                  <span>{isConverting ? 'Converting...' : 'Convert Selected Resume'}</span>
-                </button>
+                  {isConverting ? 'Converting...' : 'Convert Selected Resume'}
+                </GridButton>
               )}
             </div>
           ) : (
@@ -925,11 +924,11 @@ export default function LatexEditorPage() {
         </div>
 
         <aside
-          className={`min-w-0 h-[calc(100vh-9rem)] min-h-[640px] rounded-2xl border border-white/[0.08] bg-[#111614] overflow-hidden flex-col ${
+          className={`min-w-0 h-[calc(100vh-8rem)] min-h-[620px] bg-[#111614] overflow-hidden flex-col ${
             mobilePane === 'preview' ? 'flex' : 'hidden lg:flex'
           }`}
         >
-          <div className="h-12 px-3 border-b border-white/[0.06] flex items-center justify-between gap-2 shrink-0">
+          <div className="h-12 px-3 border-b border-white/[0.07] flex items-center justify-between gap-2 shrink-0">
             <SegmentedControl
               options={PREVIEW_TABS}
               value={previewTab}
@@ -951,30 +950,33 @@ export default function LatexEditorPage() {
                   <span className="font-mono text-[10.5px] text-[#8E9994] tabular-nums mr-1">
                     {Math.round(zoom * 100)}%
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.2).toFixed(2))))}
-                    aria-label="Zoom out"
-                    className="w-7 h-7 rounded-md border border-white/[0.08] bg-[#070A09] hover:border-[#3ECF8E]/30 text-[#8E9994] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors cursor-pointer"
-                  >
-                    <ZoomOut className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setZoom(1)}
-                    aria-label="Reset zoom"
-                    className="w-7 h-7 rounded-md border border-white/[0.08] bg-[#070A09] hover:border-[#3ECF8E]/30 text-[#8E9994] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setZoom((z) => Math.min(2.6, Number((z + 0.2).toFixed(2))))}
-                    aria-label="Zoom in"
-                    className="w-7 h-7 rounded-md border border-white/[0.08] bg-[#070A09] hover:border-[#3ECF8E]/30 text-[#8E9994] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors cursor-pointer"
-                  >
-                    <ZoomIn className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  </button>
+                  <GridButtonGroup ariaLabel="Image zoom controls">
+                    <GridButton
+                      variant="icon"
+                      size="sm"
+                      onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.2).toFixed(2))))}
+                      aria-label="Zoom out"
+                      leftIcon={ZoomOut}
+                      className="w-7 h-7"
+                    />
+                    <GridButton
+                      variant="icon"
+                      size="sm"
+                      onClick={() => setZoom(1)}
+                      aria-label="Reset zoom"
+                      leftIcon={RotateCcw}
+                      leftIconEffect="spin"
+                      className="w-7 h-7"
+                    />
+                    <GridButton
+                      variant="icon"
+                      size="sm"
+                      onClick={() => setZoom((z) => Math.min(2.6, Number((z + 0.2).toFixed(2))))}
+                      aria-label="Zoom in"
+                      leftIcon={ZoomIn}
+                      className="w-7 h-7"
+                    />
+                  </GridButtonGroup>
                 </div>
               )}
             </div>
@@ -989,46 +991,49 @@ export default function LatexEditorPage() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.18 }}
-                    className="rounded-xl bg-rose-500/12 border border-rose-500/30 p-3 flex flex-col gap-2 shrink-0"
+                    className="rounded-xl bg-[#F43F5E]/12 border border-[#F43F5E]/30 p-3 flex flex-col gap-2 shrink-0"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <button
                         type="button"
                         onClick={() => setErrorExpanded((prev) => !prev)}
-                        className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-rose-400 cursor-pointer text-left"
+                        className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-[#F43F5E] cursor-pointer text-left"
                       >
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.85} />
                         <span>Compilation failed — check your LaTeX syntax</span>
                         {errorExpanded ? (
-                          <ChevronUp className="w-3.5 h-3.5 text-rose-300/70" strokeWidth={1.85} />
+                          <ChevronUp className="w-3.5 h-3.5 text-[#F43F5E]/70" strokeWidth={1.85} />
                         ) : (
-                          <ChevronDown className="w-3.5 h-3.5 text-rose-300/70" strokeWidth={1.85} />
+                          <ChevronDown className="w-3.5 h-3.5 text-[#F43F5E]/70" strokeWidth={1.85} />
                         )}
                       </button>
 
                       <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          disabled={compiling}
+                        <GridButton
+                          variant="danger"
+                          size="sm"
+                          loading={compiling}
                           onClick={() => compilePreview(selectedResumeId, code, { silent: false })}
-                          className="h-6 px-2 rounded-md bg-rose-500/15 border border-rose-500/30 hover:bg-rose-500/25 font-mono text-[10.5px] text-rose-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors"
+                          leftIcon={RefreshCw}
+                          leftIconEffect="spin"
+                          className="h-7 px-2.5 text-[11px] font-mono"
                         >
-                          <RefreshCw className={`w-2.5 h-2.5 ${compiling ? 'animate-spin' : ''}`} strokeWidth={2} />
-                          <span>Retry Compile</span>
-                        </button>
-                        <button
-                          type="button"
+                          Retry Compile
+                        </GridButton>
+                        <GridButton
+                          variant="icon"
+                          size="sm"
                           onClick={() => setCompileError('')}
                           aria-label="Dismiss error"
-                          className="w-6 h-6 rounded-md inline-flex items-center justify-center text-rose-300/70 hover:text-rose-200 hover:bg-rose-500/15 cursor-pointer transition-colors"
-                        >
-                          <X className="w-3.5 h-3.5" strokeWidth={1.75} />
-                        </button>
+                          leftIcon={X}
+                          leftIconEffect="close"
+                          className="w-7 h-7 border-[#F43F5E]/25 bg-transparent text-[#F43F5E] hover:bg-[#F43F5E]/12 hover:border-[#F43F5E]/45"
+                        />
                       </div>
                     </div>
 
                     {errorExpanded && (
-                      <pre className="font-mono text-xs text-rose-200/90 bg-[#0A0D0C]/75 border border-rose-500/20 rounded-lg px-3 py-2.5 whitespace-pre-wrap break-words max-h-36 overflow-y-auto leading-relaxed">
+                      <pre className="font-mono text-xs text-[#F43F5E]/90 bg-[#0A0D0C]/75 border border-[#F43F5E]/20 rounded-lg px-3 py-2.5 whitespace-pre-wrap break-words max-h-36 overflow-y-auto leading-relaxed">
                         {compileError}
                       </pre>
                     )}
@@ -1076,14 +1081,16 @@ export default function LatexEditorPage() {
                     </p>
                   </div>
                   {hasDocument && (
-                    <button
-                      type="button"
+                    <GridButton
+                      variant="primary"
+                      size="sm"
                       onClick={() => compilePreview(selectedResumeId, code, { silent: false })}
-                      className="mt-1 h-9 px-4 rounded-lg bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      leftIcon={Play}
+                      leftIconEffect="pop"
+                      className="mt-1 h-9 px-4"
                     >
-                      <Play className="w-3.5 h-3.5" strokeWidth={1.85} />
-                      <span>Compile Preview</span>
-                    </button>
+                      Compile Preview
+                    </GridButton>
                   )}
                 </div>
               )}

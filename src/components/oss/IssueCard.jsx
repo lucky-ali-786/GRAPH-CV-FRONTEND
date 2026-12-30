@@ -2,6 +2,7 @@ import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, Github, MessageSquare, Star } from 'lucide-react';
 import AnimatedIcon from '../ui/AnimatedIcon';
+import GridButton from '../ui/GridButton';
 
 export function getIssueKey(issue, index = 0) {
   if (!issue) return `issue-${index}`;
@@ -89,7 +90,7 @@ export default function IssueCard({ issue, index = 0 }) {
         delay: prefersReduced ? 0 : Math.min(index * 0.04, 0.28),
         ease: [0.22, 1, 0.36, 1],
       }}
-      className="group rounded-2xl bg-[#111614] border border-white/[0.08] hover:border-[#3ECF8E]/35 hover:bg-[#141A18] p-5 flex flex-col justify-between gap-4 transition-colors duration-200"
+      className="group bg-[#0A0D0C] hover:bg-[#111614] p-5 sm:p-6 flex flex-col justify-between gap-4 transition-colors duration-200"
     >
       <div className="min-w-0">
         <div className="flex items-center justify-between gap-2.5">
@@ -125,14 +126,14 @@ export default function IssueCard({ issue, index = 0 }) {
             </span>
 
             {matchedSkill && (
-              <span className="bg-[#070A09] border border-[#3ECF8E]/25 text-[#3ECF8E] px-2 py-0.5 rounded-md text-[11px] max-w-[120px] truncate">
+              <span className="bg-[#070A09] border border-[#3ECF8E]/25 text-[#3ECF8E] px-2 py-0.5 rounded-[5px] text-[11px] max-w-[120px] truncate">
                 {matchedSkill}
               </span>
             )}
           </div>
         </div>
 
-        <h2 className="mt-3 font-sans text-[15px] font-semibold leading-snug text-[#EDEDED] group-hover:text-white line-clamp-2 transition-colors duration-200">
+        <h2 className="mt-3 font-sans text-[15px] font-semibold leading-snug text-[#EDEDED] group-hover:text-[#3ECF8E] line-clamp-2 transition-colors duration-200">
           <a
             href={issueUrl}
             target="_blank"
@@ -163,7 +164,7 @@ export default function IssueCard({ issue, index = 0 }) {
               return (
                 <span
                   key={`${labelName}-${labelIndex}`}
-                  className="bg-[#070A09] border border-white/[0.08] text-[11px] font-mono text-[#8E9994] px-2 py-0.5 rounded-md inline-flex items-center gap-1.5 max-w-full"
+                  className="bg-[#070A09] border border-white/[0.08] text-[11px] font-mono text-[#8E9994] px-2 py-0.5 rounded-[5px] inline-flex items-center gap-1.5 max-w-full"
                 >
                   <span
                     aria-hidden="true"
@@ -193,15 +194,19 @@ export default function IssueCard({ issue, index = 0 }) {
           {freshness && <span className="shrink-0">{freshness}</span>}
         </div>
 
-        <a
+        <GridButton
+          as="a"
           href={issueUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-xs font-semibold text-[#3ECF8E] hover:text-[#4AD99A] shrink-0 transition-colors duration-200"
+          variant="secondary"
+          size="sm"
+          rightIcon={ArrowUpRight}
+          rightIconEffect="external"
+          className="text-[#3ECF8E] hover:text-[#E8FFF5] hover:border-[#3ECF8E]/50 shrink-0"
         >
-          <span>View Issue</span>
-          <AnimatedIcon icon={ArrowUpRight} effect="external" size={13} strokeWidth={1.65} />
-        </a>
+          View Issue
+        </GridButton>
       </div>
     </motion.article>
   );

@@ -91,15 +91,15 @@ export default function OpenSourceLoader() {
           Filtering open, unassigned repositories from your saved resume skills
         </p>
 
-        <div className="mt-4 w-full max-w-xs h-1 rounded-full bg-[#070A09] border border-white/[0.06] overflow-hidden">
+        <div className="mt-4 w-full max-w-xs h-1 rounded-[3px] bg-[#070A09] border border-white/[0.06] overflow-hidden">
           {prefersReduced ? (
-            <div className="h-full w-2/3 rounded-full bg-[#3ECF8E]/70" />
+            <div className="h-full w-2/3 rounded-[3px] bg-[#3ECF8E]/70" />
           ) : (
             <motion.div
               initial={{ x: '-100%' }}
               animate={{ x: '200%' }}
               transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
-              className="h-full w-1/2 rounded-full bg-[#3ECF8E]/80"
+              className="h-full w-1/2 rounded-[3px] bg-[#3ECF8E]/80"
             />
           )}
         </div>

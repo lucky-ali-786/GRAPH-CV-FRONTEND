@@ -5,10 +5,11 @@ import { Flame, AlertCircle, Eye, EyeOff, Quote, Wrench, CheckCircle2, Loader2, 
 import { toolsApi } from '../services/api';
 import { useJobQueue } from '../context/JobQueueContext';
 import { useToast } from '../components/ui/ToastProvider';
-import AnimatedIcon from '../components/ui/AnimatedIcon';
 import ResumePicker from '../components/ui/ResumePicker';
 import ResumeProcessingStage from '../components/ui/ResumeProcessingStage';
 import { RoastResultSkeleton } from '../components/ui/Skeleton';
+import { GridBand, WorkspaceHeaderBand } from '../components/ui/GridLayout';
+import GridButton from '../components/ui/GridButton';
 import {
   getJobCompositeKey,
   isTerminalFailure,
@@ -105,9 +106,9 @@ export function RoastReportView({ result, resumeId }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="glass-card rounded-2xl p-6 border-rose-500/25 bg-rose-500/[0.04]">
+      <div className="glass-card rounded-2xl p-6 border-[#F43F5E]/25 bg-[#F43F5E]/[0.04]">
         <div className="flex items-center gap-2 mb-3">
-          <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-400">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#F43F5E]/15 border border-[#F43F5E]/30 text-[#F43F5E]">
             <Flame className="w-3 h-3" strokeWidth={1.65} />
             Headline Verdict
           </span>
@@ -145,27 +146,20 @@ export function RoastReportView({ result, resumeId }) {
         <p className="text-xs text-[#8E9994]">
           Want to rewrite the flagged lines directly inside your resume?
         </p>
-        <Link
+        <GridButton
+          as={Link}
           to={latexHref}
           state={handoffState}
-          className="group h-11 px-5 rounded-full bg-[#111614] border border-[#3ECF8E]/40 text-[#EDEDED] hover:bg-[#18201D] hover:border-[#3ECF8E] text-xs font-medium inline-flex items-center gap-2 transition-colors"
+          variant="secondary"
+          size="md"
+          leftIcon={FileCode2}
+          leftIconEffect="file"
+          rightIcon={ArrowRight}
+          rightIconEffect="nudge-right"
+          className="text-xs"
         >
-          <AnimatedIcon
-            icon={FileCode2}
-            effect="file"
-            size={15}
-            strokeWidth={1.75}
-            className="text-[#3ECF8E]"
-          />
-          <span>Fix these in LaTeX Studio</span>
-          <AnimatedIcon
-            icon={ArrowRight}
-            effect="nudge-right"
-            size={14}
-            strokeWidth={1.85}
-            className="text-[#3ECF8E]"
-          />
-        </Link>
+          Fix these in LaTeX Studio
+        </GridButton>
       </div>
     </div>
   );
@@ -285,114 +279,137 @@ export default function RoasterPage() {
   const elapsedMs = activeRun ? Math.max(0, nowMs - (activeRun.createdAt || nowMs)) : 0;
 
   return (
-    <div className="flex flex-col gap-6 max-w-5xl mx-auto">
-      <div className="flex flex-col gap-1.5">
-        <span className="font-mono text-[11px] uppercase tracking-wider text-[#5C6963]">
-          Editorial Critique
-        </span>
-        <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.03em] text-[#EDEDED]">
-          Resume Roaster
-        </h1>
-        <p className="text-sm text-[#8E9994] max-w-2xl">
-          Direct, line-by-line honesty on weak verbs, vague impact, and buzzword padding — paired with practical fixes.
-        </p>
-      </div>
+    <div className="flex flex-col flex-1">
+      <WorkspaceHeaderBand
+        eyebrow="Editorial Critique"
+        title="Resume Roaster"
+        description="Direct, line-by-line honesty on weak verbs, vague impact, and buzzword padding — paired with practical fixes."
+      />
 
-      <form onSubmit={handleSubmit} className="glass-card rounded-2xl p-5 flex flex-col gap-5">
-        <ResumePicker
-          label="Resume Source"
-          value={resumeSelection}
-          preselectId={searchParams.get('resumeId') || ''}
-          onChange={setResumeSelection}
-          disabled={false}
-        />
-
-        {formError && (
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 flex items-center gap-2 text-xs text-rose-300">
-            <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.65} />
-            <span>{formError}</span>
-          </div>
-        )}
-
-        <div className="flex items-center justify-end gap-3 pt-2 border-t border-white/[0.06]">
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            className="h-10 px-5 rounded-lg bg-[#3ECF8E] text-[#06130E] hover:bg-[#34B27B] disabled:opacity-45 text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+      <GridBand crosshairs borderBottom={false} className="flex-1">
+        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-white/[0.07] min-h-[calc(100vh-14rem)]">
+          <form
+            onSubmit={handleSubmit}
+            className="lg:col-span-5 flex flex-col divide-y divide-white/[0.07] bg-[#0A0D0C]"
           >
-            {submitting ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.9} />
-            ) : (
-              <Flame className="w-3.5 h-3.5" strokeWidth={1.65} />
-            )}
-            {submitting ? 'Queueing...' : 'Roast My Resume'}
-          </button>
-        </div>
-      </form>
+            <div className="p-4 sm:p-6">
+              <ResumePicker
+                label="Resume Source"
+                value={resumeSelection}
+                preselectId={searchParams.get('resumeId') || ''}
+                onChange={setResumeSelection}
+                disabled={false}
+              />
+            </div>
 
-      {roastJobs.length > 1 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {roastJobs.map((item) => {
-            const selected = activeRun?.jobId === item.jobId;
-            const done = isTerminalSuccess(item.status);
-            const failed = isTerminalFailure(item.status);
-            return (
-              <button
-                key={item.jobId}
-                type="button"
-                onClick={() => {
-                  setSelectedJobId(item.jobId);
-                  if (!isTerminalStatus(item.status) || (done && !item.result)) {
-                    checkJobNow(item.jobId);
-                  }
-                }}
-                className={`px-3 py-1.5 rounded-lg border font-mono text-[11px] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
-                  selected
-                    ? 'bg-[#18201D] border-[#3ECF8E]/45 text-[#EDEDED]'
-                    : 'bg-[#111614] border-white/[0.08] text-[#8E9994] hover:text-[#EDEDED]'
-                }`}
+            <div className="p-4 sm:p-6 flex flex-col gap-3 mt-auto bg-[#0D1210]/60">
+              {formError && (
+                <div className="rounded-lg border border-[#F43F5E]/30 bg-[#F43F5E]/10 px-3.5 py-2.5 flex items-center gap-2 text-xs text-[#F43F5E]">
+                  <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.65} />
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              <GridButton
+                type="submit"
+                variant="primary"
+                size="lg"
+                fullWidth
+                disabled={!canSubmit}
+                loading={submitting}
+                leftIcon={Flame}
+                leftIconEffect="spark"
               >
-                {done ? (
-                  <CheckCircle2 size={11} strokeWidth={2.2} className="text-[#3ECF8E]" />
-                ) : failed ? (
-                  <AlertCircle size={11} strokeWidth={2.2} className="text-rose-400" />
-                ) : (
-                  <Loader2 size={11} strokeWidth={2} className="animate-spin text-[#3ECF8E]" />
-                )}
-                <span>{item.resumeName || 'Roast'}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+                {submitting ? 'Queueing...' : 'Roast Resume'}
+              </GridButton>
+            </div>
+          </form>
 
-      {activeRun && activeRunIsLive && (
-        <ResumeProcessingStage
-          variant="roast"
-          status={activeRun.status || 'WAITING'}
-          nodeProgress={activeRun.nodeProgress}
-          defaultSteps={ROAST_DEFAULT_NODES}
-          elapsedMs={elapsedMs}
-        >
-          <RoastResultSkeleton />
-        </ResumeProcessingStage>
-      )}
+          <div className="lg:col-span-7 bg-[#070A09]/40 flex flex-col min-w-0">
+            {roastJobs.length > 1 && (
+              <div className="border-b border-white/[0.07] px-4 sm:px-6 py-3 flex items-center gap-2 overflow-x-auto bg-[#0A0D0C]">
+                {roastJobs.map((item) => {
+                  const selected = activeRun?.jobId === item.jobId;
+                  const done = isTerminalSuccess(item.status);
+                  const failed = isTerminalFailure(item.status);
+                  return (
+                    <button
+                      key={item.jobId}
+                      type="button"
+                      onClick={() => {
+                        setSelectedJobId(item.jobId);
+                        if (!isTerminalStatus(item.status) || (done && !item.result)) {
+                          checkJobNow(item.jobId);
+                        }
+                      }}
+                      className={`px-3 py-1.5 rounded-md border font-mono text-[11px] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                        selected
+                          ? 'bg-[#18201D] border-[#3ECF8E]/45 text-[#EDEDED]'
+                          : 'bg-[#111614] border-white/[0.08] text-[#8E9994] hover:text-[#EDEDED]'
+                      }`}
+                    >
+                      {done ? (
+                        <CheckCircle2 size={11} strokeWidth={2.2} className="text-[#3ECF8E]" />
+                      ) : failed ? (
+                        <AlertCircle size={11} strokeWidth={2.2} className="text-[#F43F5E]" />
+                      ) : (
+                        <Loader2 size={11} strokeWidth={2} className="animate-spin text-[#3ECF8E]" />
+                      )}
+                      <span>{item.resumeName || 'Roast'}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-      {activeRun && activeRunIsFailure && (
-        <div className="glass-card rounded-2xl p-5 border-rose-500/30 flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" strokeWidth={1.65} />
-          <div>
-            <h3 className="text-sm font-medium text-[#EDEDED]">Roast failed</h3>
-            <p className="text-xs text-[#8E9994] mt-1">
-              {formatJobErrorMessage(activeRun.error, 'roast')}
-            </p>
+            <div className="p-4 sm:p-6 flex-1 flex flex-col">
+              {activeRun && activeRunIsLive && (
+                <ResumeProcessingStage
+                  variant="roast"
+                  status={activeRun.status || 'WAITING'}
+                  nodeProgress={activeRun.nodeProgress}
+                  defaultSteps={ROAST_DEFAULT_NODES}
+                  elapsedMs={elapsedMs}
+                >
+                  <RoastResultSkeleton />
+                </ResumeProcessingStage>
+              )}
+
+              {activeRun && activeRunIsFailure && (
+                <div className="glass-card rounded-xl p-5 border-[#F43F5E]/30 flex items-start gap-3">
+                  <AlertCircle className="w-5 h-5 text-[#F43F5E] shrink-0 mt-0.5" strokeWidth={1.65} />
+                  <div>
+                    <h3 className="text-sm font-medium text-[#EDEDED]">Roast failed</h3>
+                    <p className="text-xs text-[#8E9994] mt-1">
+                      {formatJobErrorMessage(activeRun.error, 'roast')}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {activeRun && activeRunIsSuccess && activeRun.result && (
+                <RoastReportView result={activeRun.result} resumeId={activeRun.resumeId} />
+              )}
+
+              {!activeRun && (
+                <div className="bg-dot-matrix flex-1 min-h-[340px] rounded-xl border border-white/[0.07] bg-[#070A09] p-8 flex flex-col items-center justify-center text-center gap-3">
+                  <div className="w-11 h-11 rounded-lg bg-[#111614] border border-[#F59E0B]/25 flex items-center justify-center text-[#F59E0B]">
+                    <Flame size={19} strokeWidth={1.65} />
+                  </div>
+                  <div className="flex flex-col gap-1 max-w-sm">
+                    <p className="font-sans text-sm font-medium text-[#EDEDED]">
+                      Ready for an honest critique
+                    </p>
+                    <p className="font-sans text-xs text-[#8E9994] leading-relaxed">
+                      Pick a resume on the left to flag vague buzzwords, passive phrasing, and missing measurable impact.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
-      )}
-
-      {activeRun && activeRunIsSuccess && activeRun.result && (
-        <RoastReportView result={activeRun.result} resumeId={activeRun.resumeId} />
-      )}
+      </GridBand>
     </div>
   );
 }

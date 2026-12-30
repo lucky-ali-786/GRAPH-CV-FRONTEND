@@ -1,25 +1,21 @@
 import React from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import SiteNavbar from './SiteNavbar';
 import { ActiveJobsBar } from '../../context/JobQueueContext';
+import { GridContainer } from '../ui/GridLayout';
 
 export default function AppLayout({ children }) {
-  const { pathname } = useLocation();
-  const isLatexStudio = pathname.startsWith('/latex');
-
   return (
-    <div className="relative min-h-screen bg-[#0A0D0C] text-[#EDEDED] flex flex-col">
+    <div className="relative min-h-screen bg-[#0A0D0C] text-[#EDEDED] flex flex-col overflow-x-clip">
       <div aria-hidden="true" className="obsidian-ambient" />
 
       <SiteNavbar />
 
-      <main
-        className={`relative z-10 flex-1 w-full mx-auto px-4 sm:px-6 ${
-          isLatexStudio ? 'max-w-[1560px] py-4 md:py-5' : 'max-w-7xl py-7 md:py-9'
-        }`}
-      >
-        <ActiveJobsBar />
-        {children ?? <Outlet />}
+      <main className="relative z-10 flex-1 flex flex-col">
+        <GridContainer className="flex-1 flex flex-col">
+          <ActiveJobsBar />
+          {children ?? <Outlet />}
+        </GridContainer>
       </main>
     </div>
   );

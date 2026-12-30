@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { User, Mail, Lock, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
+import { User, Mail, Lock, ArrowRight, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import GraphCVLogo from '../components/brand/GraphCVLogo';
 import Footer from '../components/layout/Footer';
+import { GridContainer, CornerCrosshairs } from '../components/ui/GridLayout';
+import GridButton from '../components/ui/GridButton';
 
 const AUTH_PATHS = new Set(['/login', '/register', '/signup']);
 
@@ -42,115 +44,122 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-[#0A0D0C] text-[#EDEDED] flex flex-col">
+    <div className="relative min-h-screen bg-[#0A0D0C] text-[#EDEDED] flex flex-col overflow-x-clip">
       <div aria-hidden="true" className="obsidian-ambient" />
 
-      <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-14">
-        <div className="w-full max-w-sm flex flex-col gap-6">
-          <Link to="/" className="self-center">
-            <GraphCVLogo size="md" />
-          </Link>
+      <main className="relative z-10 flex-1 flex flex-col">
+        <GridContainer className="flex-1 flex flex-col items-center justify-center relative px-4 py-16">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-arch-grid mask-radial-fade opacity-80"
+          />
 
-          <div className="glass-elevated rounded-2xl p-7 flex flex-col gap-6">
-            <div className="flex flex-col gap-1">
-              <h1 className="text-2xl font-semibold tracking-[-0.03em] text-[#EDEDED]">
-                Create account
-              </h1>
-              <p className="text-sm text-[#8E9994]">
-                Create your workspace to score, sharpen, and export tailored resumes.
+          <div className="relative z-10 w-full max-w-[400px] flex flex-col gap-6">
+            <Link to="/" className="self-center focus-visible:rounded-lg">
+              <GraphCVLogo size="md" />
+            </Link>
+
+            <div className="relative bg-[#111614]/90 backdrop-blur-xl border border-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06),0_24px_60px_-24px_rgba(0,0,0,0.85)] p-7 sm:p-8 flex flex-col gap-6">
+              <CornerCrosshairs bottom />
+
+              <div className="flex flex-col gap-1.5 border-b border-white/[0.07] pb-5">
+                <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#3ECF8E]">
+                  Get Started
+                </span>
+                <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#EDEDED]">
+                  Create account
+                </h1>
+                <p className="text-sm text-[#8E9994]">
+                  Create your workspace to score, sharpen, and export tailored resumes.
+                </p>
+              </div>
+
+              <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="signup-name" className="text-xs font-medium text-[#8E9994]">
+                    Name
+                  </label>
+                  <div className="relative">
+                    <User size={14} strokeWidth={1.65} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5C6963]" />
+                    <input
+                      id="signup-name"
+                      type="text"
+                      required
+                      value={form.name}
+                      onChange={(e) => setForm({ ...form, name: e.target.value })}
+                      placeholder="Alex Chen"
+                      className="w-full h-11 rounded-lg bg-[#070A09] border border-white/[0.08] pl-9 pr-3 text-sm text-[#EDEDED] placeholder:text-[#5C6963] focus:border-[#3ECF8E]/45 focus:outline-none transition-colors duration-150"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="signup-email" className="text-xs font-medium text-[#8E9994]">
+                    Email
+                  </label>
+                  <div className="relative">
+                    <Mail size={14} strokeWidth={1.65} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5C6963]" />
+                    <input
+                      id="signup-email"
+                      type="email"
+                      required
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                      placeholder="you@example.com"
+                      className="w-full h-11 rounded-lg bg-[#070A09] border border-white/[0.08] pl-9 pr-3 text-sm text-[#EDEDED] placeholder:text-[#5C6963] focus:border-[#3ECF8E]/45 focus:outline-none transition-colors duration-150"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="signup-password" className="text-xs font-medium text-[#8E9994]">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <Lock size={14} strokeWidth={1.65} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5C6963]" />
+                    <input
+                      id="signup-password"
+                      type="password"
+                      required
+                      value={form.password}
+                      onChange={(e) => setForm({ ...form, password: e.target.value })}
+                      placeholder="Create password"
+                      className="w-full h-11 rounded-lg bg-[#070A09] border border-white/[0.08] pl-9 pr-3 text-sm text-[#EDEDED] placeholder:text-[#5C6963] focus:border-[#3ECF8E]/45 focus:outline-none transition-colors duration-150"
+                    />
+                  </div>
+                </div>
+
+                {error && (
+                  <div className="rounded-lg bg-[#F43F5E]/15 border border-[#F43F5E]/30 px-3 py-2.5 flex items-start gap-2 text-xs text-[#F43F5E]">
+                    <AlertCircle size={14} strokeWidth={1.65} className="shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                <GridButton
+                  type="submit"
+                  variant="glass"
+                  size="lg"
+                  fullWidth
+                  loading={loading}
+                  rightIcon={ArrowRight}
+                  rightIconEffect="nudge-right"
+                  className="mt-1"
+                >
+                  {loading ? 'Creating account...' : 'Create Account'}
+                </GridButton>
+              </form>
+
+              <p className="text-center text-xs text-[#8E9994] border-t border-white/[0.07] pt-4">
+                Already have an account?{' '}
+                <Link to="/login" className="text-[#3ECF8E] font-medium hover:underline">
+                  Sign in
+                </Link>
               </p>
             </div>
-
-            <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="signup-name" className="text-xs font-medium text-[#8E9994]">
-                  Name
-                </label>
-                <div className="relative">
-                  <User size={14} strokeWidth={1.65} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5C6963]" />
-                  <input
-                    id="signup-name"
-                    type="text"
-                    required
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder="Alex Chen"
-                    className="glass-well w-full h-10 rounded-xl pl-9 pr-3 text-sm text-[#EDEDED] placeholder:text-[#5C6963] focus:border-[#3ECF8E]/45 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="signup-email" className="text-xs font-medium text-[#8E9994]">
-                  Email
-                </label>
-                <div className="relative">
-                  <Mail size={14} strokeWidth={1.65} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5C6963]" />
-                  <input
-                    id="signup-email"
-                    type="email"
-                    required
-                    value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    placeholder="you@example.com"
-                    className="glass-well w-full h-10 rounded-xl pl-9 pr-3 text-sm text-[#EDEDED] placeholder:text-[#5C6963] focus:border-[#3ECF8E]/45 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="signup-password" className="text-xs font-medium text-[#8E9994]">
-                  Password
-                </label>
-                <div className="relative">
-                  <Lock size={14} strokeWidth={1.65} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5C6963]" />
-                  <input
-                    id="signup-password"
-                    type="password"
-                    required
-                    value={form.password}
-                    onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    placeholder="Create password"
-                    className="glass-well w-full h-10 rounded-xl pl-9 pr-3 text-sm text-[#EDEDED] placeholder:text-[#5C6963] focus:border-[#3ECF8E]/45 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {error && (
-                <div className="rounded-xl bg-rose-500/15 border border-rose-500/30 px-3 py-2.5 flex items-start gap-2 text-xs text-rose-400">
-                  <AlertCircle size={14} strokeWidth={1.65} className="shrink-0 mt-0.5" />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="mt-1 h-11 w-full rounded-xl bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 size={15} className="animate-spin" />
-                    <span>Creating account</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Create Account</span>
-                    <ArrowRight size={15} strokeWidth={1.8} />
-                  </>
-                )}
-              </button>
-            </form>
-
-            <p className="text-center text-xs text-[#8E9994] border-t border-white/[0.06] pt-4">
-              Already have an account?{' '}
-              <Link to="/login" className="text-[#3ECF8E] font-medium hover:underline">
-                Sign in
-              </Link>
-            </p>
           </div>
-        </div>
-      </div>
+        </GridContainer>
+      </main>
 
       <Footer />
     </div>

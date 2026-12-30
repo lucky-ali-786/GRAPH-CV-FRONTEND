@@ -259,7 +259,7 @@ export default function GraphCVLogo({
                 opacity: isHovered ? 1 : 0,
               }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="absolute left-0 right-0 -bottom-[2px] h-[1.5px] rounded-full bg-[#3ECF8E] origin-left"
+              className="absolute left-0 right-0 -bottom-[2px] h-[1.5px] bg-[#3ECF8E] origin-left"
             />
           </span>
         </span>

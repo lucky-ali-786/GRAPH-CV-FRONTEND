@@ -4,6 +4,8 @@ import { ArrowUp, ArrowUpRight } from 'lucide-react';
 import GraphCVLogo from '../brand/GraphCVLogo';
 import TextHoverEffect from '../ui/TextHoverEffect';
 import AnimatedIcon from '../ui/AnimatedIcon';
+import { GridContainer, CornerCrosshairs } from '../ui/GridLayout';
+import GridButton from '../ui/GridButton';
 
 const WORKSPACE_LINKS = [
   { label: 'Profile & Vault', to: '/profile' },
@@ -25,10 +27,12 @@ export default function Footer() {
   };
 
   return (
-    <footer className="relative z-10 border-t border-white/[0.08] bg-[#0A0D0C] overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-14 pb-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 pb-12">
-          <div className="flex flex-col gap-4">
+    <footer className="relative z-10 border-t border-white/[0.07] bg-[#0A0D0C] overflow-x-clip">
+      <GridContainer className="relative">
+        <CornerCrosshairs />
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-white/[0.07] border-b border-white/[0.07]">
+          <div className="px-5 sm:px-6 py-10 flex flex-col gap-4">
             <Link to="/" className="w-fit focus-visible:rounded-lg">
               <GraphCVLogo size="md" />
             </Link>
@@ -40,7 +44,7 @@ export default function Footer() {
             </span>
           </div>
 
-          <div className="flex flex-col gap-3">
+          <div className="px-5 sm:px-6 py-10 flex flex-col gap-3">
             <span className="font-mono text-[11px] uppercase tracking-wider text-[#5C6963]">
               Workspace
             </span>
@@ -58,7 +62,7 @@ export default function Footer() {
             </ul>
           </div>
 
-          <div className="flex flex-col gap-3">
+          <div className="px-5 sm:px-6 py-10 flex flex-col gap-3">
             <span className="font-mono text-[11px] uppercase tracking-wider text-[#5C6963]">
               Product
             </span>
@@ -76,7 +80,7 @@ export default function Footer() {
             </ul>
           </div>
 
-          <div className="flex flex-col gap-3">
+          <div className="px-5 sm:px-6 py-10 flex flex-col gap-3">
             <span className="font-mono text-[11px] uppercase tracking-wider text-[#5C6963]">
               Connect
             </span>
@@ -122,30 +126,31 @@ export default function Footer() {
             </ul>
           </div>
         </div>
-      </div>
 
-      <div className="max-w-7xl mx-auto px-2 sm:px-6 -mt-2 sm:-mt-4">
-        <TextHoverEffect text="GRAPH CV" />
-      </div>
+        <div className="px-2 sm:px-6 pt-4 pb-2 border-b border-white/[0.07] overflow-hidden">
+          <TextHoverEffect text="GRAPH CV" />
+        </div>
 
-      <div className="border-t border-white/[0.06]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[#5C6963]">
+        <div className="relative px-5 sm:px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[#5C6963]">
+          <CornerCrosshairs />
           <span>© 2026 Graph CV. Built for modern job seekers.</span>
           <div className="flex items-center gap-5">
             <Link to="/contact" className="hover:text-[#EDEDED] transition-colors duration-150">
               Contact
             </Link>
-            <button
-              type="button"
+            <GridButton
+              variant="secondary"
+              size="sm"
               onClick={scrollToTop}
-              className="group inline-flex items-center gap-1.5 hover:text-[#EDEDED] transition-colors duration-150 cursor-pointer"
+              rightIcon={ArrowUp}
+              rightIconEffect="nudge-up"
+              className="font-mono text-[11px]"
             >
-              <span>Back to top</span>
-              <AnimatedIcon icon={ArrowUp} effect="nudge-up" size={12} strokeWidth={1.65} />
-            </button>
+              Back to top
+            </GridButton>
           </div>
         </div>
-      </div>
+      </GridContainer>
     </footer>
   );
 }

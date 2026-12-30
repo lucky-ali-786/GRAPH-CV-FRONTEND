@@ -541,18 +541,18 @@ export function ActiveJobsBar() {
         exit={{ opacity: 0, y: -6 }}
         transition={{ duration: 0.18 }}
         data-testid="active-jobs-bar"
-        className="mb-5 rounded-xl bg-[#111614] border border-white/[0.08] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+        className="border-b border-white/[0.07] bg-[#111614] px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
       >
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#8E9994] mr-1 tabular-nums">
-            {activeCount} RUNNING
+          <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#8E9994] mr-1 tabular-nums">
+            {activeCount} running
           </span>
           {visible.map((job) => (
             <Link
               key={job.jobId}
               to={buildJobRoute(job.route, job.jobId)}
               onClick={() => checkJobNow(job.jobId)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/[0.1] bg-[#070A09] hover:border-[#3ECF8E]/40 text-[#EDEDED] font-mono text-[10.5px] max-w-[220px] truncate transition-colors"
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] border border-white/[0.08] bg-white/[0.025] hover:border-[#3ECF8E]/40 text-[#EDEDED] font-mono text-[11px] tracking-[0.03em] max-w-[220px] truncate cursor-pointer transition-colors"
             >
               <Loader2 size={11} strokeWidth={2} className="animate-spin text-[#3ECF8E] shrink-0" />
               <span className="truncate">{job.label}</span>

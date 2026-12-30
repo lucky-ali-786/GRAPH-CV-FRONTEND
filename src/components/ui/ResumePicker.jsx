@@ -3,6 +3,7 @@ import { Upload, FolderOpen, Check, X, FileImage, AlertCircle } from 'lucide-rea
 import { resumesApi } from '../../services/api';
 import { getSkillCount } from '../../lib/formatters';
 import SegmentedControl from './SegmentedControl';
+import GridButton from './GridButton';
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -113,7 +114,7 @@ export default function ResumePicker({
             ))}
           </div>
         ) : fetchError ? (
-          <div className="glass-well rounded-xl p-4 text-xs text-rose-400 flex items-center gap-2">
+          <div className="glass-well rounded-xl p-4 text-xs text-[#F43F5E] flex items-center gap-2">
             <AlertCircle size={14} strokeWidth={1.65} className="shrink-0" />
             <span>{fetchError}</span>
           </div>
@@ -121,13 +122,14 @@ export default function ResumePicker({
           <div className="glass-well rounded-xl p-6 text-center flex flex-col items-center gap-2">
             <FileImage size={20} strokeWidth={1.65} className="text-[#5C6963]" />
             <p className="text-xs text-[#8E9994]">No resumes saved in your Profile yet.</p>
-            <button
-              type="button"
+            <GridButton
+              variant="secondary"
+              size="sm"
               onClick={() => setTab('upload')}
-              className="mt-1 h-8 px-3 rounded-lg bg-[#18201D] border border-white/[0.1] text-xs font-medium text-[#EDEDED] hover:border-[#3ECF8E]/30 cursor-pointer transition-colors"
+              className="mt-1"
             >
               Upload an image instead
-            </button>
+            </GridButton>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[260px] overflow-y-auto pr-1">
@@ -176,8 +178,8 @@ export default function ResumePicker({
                           status === 'READY'
                             ? 'bg-[#3ECF8E]/12 border-[#3ECF8E]/30 text-[#3ECF8E]'
                             : status === 'FAILED'
-                            ? 'bg-rose-500/15 border-rose-500/30 text-rose-400'
-                            : 'bg-amber-500/15 border-amber-500/30 text-amber-400'
+                            ? 'bg-[#F43F5E]/15 border-[#F43F5E]/30 text-[#F43F5E]'
+                            : 'bg-[#F59E0B]/15 border-[#F59E0B]/30 text-[#F59E0B]'
                         }`}
                       >
                         {status === 'READY' ? 'Skills Ready' : status === 'FAILED' ? 'Failed' : 'Extracting'}
@@ -217,15 +219,16 @@ export default function ResumePicker({
                     {(value.file.size / 1024).toFixed(0)} KB
                   </p>
                 </div>
-                <button
-                  type="button"
+                <GridButton
+                  variant="icon"
+                  size="sm"
                   disabled={disabled}
                   onClick={clearUpload}
                   aria-label="Remove selected image"
-                  className="h-8 w-8 rounded-lg bg-[#111614] border border-white/[0.1] flex items-center justify-center text-[#8E9994] hover:text-rose-400 hover:border-rose-500/35 cursor-pointer transition-colors"
-                >
-                  <X size={14} strokeWidth={1.65} />
-                </button>
+                  leftIcon={X}
+                  leftIconEffect="close"
+                  className="hover:text-[#F43F5E] hover:border-[#F43F5E]/45"
+                />
               </div>
             </div>
           ) : (
@@ -271,7 +274,7 @@ export default function ResumePicker({
           )}
 
           {fileError && (
-            <p className="text-xs text-rose-400 flex items-center gap-1.5">
+            <p className="text-xs text-[#F43F5E] flex items-center gap-1.5">
               <AlertCircle size={13} strokeWidth={1.65} />
               {fileError}
             </p>

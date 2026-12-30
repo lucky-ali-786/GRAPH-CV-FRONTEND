@@ -15,14 +15,19 @@ import { useAuth } from '../../context/AuthContext';
 import GraphCVLogo from '../brand/GraphCVLogo';
 import SignOutDialog from '../ui/SignOutDialog';
 import AnimatedIcon from '../ui/AnimatedIcon';
+import GridButton from '../ui/GridButton';
 
 const PRIMARY_LINKS = [
-  { label: 'Home', to: '/' },
-  { label: 'Contact', to: '/contact' },
-  { label: 'ATS Score Evaluator', to: '/evaluate' },
-  { label: 'Roaster', to: '/roast' },
+  { label: 'ATS Evaluator', to: '/evaluate' },
   { label: 'Enhancer', to: '/enhance' },
+  { label: 'Roaster', to: '/roast' },
   { label: 'Open Source', to: '/open-source' },
+  { label: 'Contact', to: '/contact' },
+];
+
+const MOBILE_NAV_LINKS = [
+  { label: 'Home', to: '/' },
+  ...PRIMARY_LINKS,
 ];
 
 const WORKSPACE_MENU_LINKS = [
@@ -121,26 +126,32 @@ export default function SiteNavbar() {
                   className="w-full max-w-[320px] h-dvh bg-[#0D1210] border-l border-white/[0.08] flex flex-col"
                 >
                   <div className="h-16 px-5 border-b border-white/[0.08] flex items-center justify-between shrink-0">
-                    <GraphCVLogo size="sm" />
-                    <button
-                      type="button"
+                    <Link
+                      to="/"
+                      aria-label="Graph CV Home"
+                      className="shrink-0 cursor-pointer rounded-md transition-opacity duration-150 hover:opacity-85"
+                    >
+                      <GraphCVLogo size="sm" />
+                    </Link>
+                    <GridButton
+                      variant="icon"
+                      size="sm"
                       onClick={() => setMobileOpen(false)}
                       aria-label="Close navigation menu"
-                      className="group h-8 w-8 rounded-lg border border-white/[0.1] bg-[#111614] text-[#8E9994] hover:text-[#EDEDED] inline-flex items-center justify-center cursor-pointer"
-                    >
-                      <AnimatedIcon icon={X} effect="close" size={16} strokeWidth={1.65} />
-                    </button>
+                      leftIcon={X}
+                      leftIconEffect="close"
+                    />
                   </div>
 
                   <div className="flex-1 overflow-y-auto px-4 py-5 flex flex-col gap-6">
                     <div className="flex flex-col gap-1">
-                      {PRIMARY_LINKS.map((item) => {
+                      {MOBILE_NAV_LINKS.map((item) => {
                         const active = location.pathname === item.to;
                         return (
                           <Link
                             key={item.to}
                             to={item.to}
-                            className={`px-3.5 py-2.5 rounded-lg font-sans text-[14px] font-medium transition-colors duration-150 ${
+                            className={`px-3.5 py-2.5 rounded-lg font-sans text-[14px] font-medium cursor-pointer transition-colors duration-150 ${
                               active
                                 ? 'bg-[#3ECF8E] text-[#06130E] font-semibold'
                                 : 'text-[#8E9994] hover:bg-[#18201D] hover:text-[#EDEDED]'
@@ -193,29 +204,37 @@ export default function SiteNavbar() {
                             </span>
                           )}
                         </div>
-                        <button
-                          type="button"
+                        <GridButton
+                          variant="danger"
+                          size="md"
+                          fullWidth
                           onClick={requestSignOut}
-                          className="group h-10 w-full rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-400 text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
+                          leftIcon={LogOut}
+                          leftIconEffect="logout"
                         >
-                          <AnimatedIcon icon={LogOut} effect="logout" size={15} strokeWidth={1.65} />
-                          <span>Sign Out</span>
-                        </button>
+                          Sign Out
+                        </GridButton>
                       </>
                     ) : (
                       <>
-                        <Link
+                        <GridButton
+                          as={Link}
                           to="/login"
-                          className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#070A09] text-[#EDEDED] text-sm font-medium inline-flex items-center justify-center"
+                          variant="secondary"
+                          size="md"
+                          fullWidth
                         >
                           Sign In
-                        </Link>
-                        <Link
+                        </GridButton>
+                        <GridButton
+                          as={Link}
                           to="/register"
-                          className="h-10 w-full rounded-lg bg-[#3ECF8E] text-[#06130E] text-sm font-semibold inline-flex items-center justify-center"
+                          variant="glass"
+                          size="md"
+                          fullWidth
                         >
                           Get Started
-                        </Link>
+                        </GridButton>
                       </>
                     )}
                   </div>
@@ -229,15 +248,19 @@ export default function SiteNavbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 h-16 bg-[#0A0D0C]/85 backdrop-blur-xl border-b border-white/[0.08]">
-        <div className="max-w-7xl h-full mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
-          <Link to="/" className="shrink-0 focus-visible:rounded-lg">
+      <header className="sticky top-0 z-40 h-16 bg-[#0A0D0C]/85 backdrop-blur-md border-b border-white/[0.07]">
+        <div className="max-w-[1280px] h-full mx-auto sm:border-x sm:border-white/[0.07] px-4 sm:px-6 flex items-center justify-between gap-4">
+          <Link
+            to="/"
+            aria-label="Graph CV Home"
+            className="shrink-0 cursor-pointer rounded-md transition-opacity duration-150 hover:opacity-85 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#3ECF8E] focus-visible:outline-offset-2"
+          >
             <GraphCVLogo size="sm" />
           </Link>
 
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-1"
+            className="hidden lg:flex items-center gap-1.5"
           >
             {PRIMARY_LINKS.map((item) => {
               const active = location.pathname === item.to;
@@ -245,18 +268,20 @@ export default function SiteNavbar() {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`relative font-sans text-[13.5px] font-medium px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors duration-150 ${
-                    active ? 'text-[#EDEDED]' : 'text-[#8E9994] hover:text-[#EDEDED]'
+                  className={`relative font-sans text-sm font-medium px-3 py-1.5 rounded-md whitespace-nowrap cursor-pointer transition-colors duration-150 ${
+                    active
+                      ? 'text-[#EDEDED] bg-white/[0.05]'
+                      : 'text-[#8E9994] hover:text-[#EDEDED] hover:bg-white/[0.03]'
                   }`}
                 >
+                  <span className="relative z-10">{item.label}</span>
                   {active && (
                     <motion.span
-                      layoutId="nav-active-pill"
-                      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                      className="absolute inset-0 rounded-lg bg-[#18201D] border border-[#3ECF8E]/25"
+                      layoutId="nav-active-indicator"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute left-2 right-2 bottom-0 h-[2px] bg-[#3ECF8E]"
                     />
                   )}
-                  <span className="relative z-10">{item.label}</span>
                 </Link>
               );
             })}
@@ -265,17 +290,17 @@ export default function SiteNavbar() {
           <div className="flex items-center gap-2.5 shrink-0">
             {user ? (
               <>
-                <Link
+                <GridButton
+                  as={Link}
                   to="/latex"
-                  className={`group hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border font-sans text-[13px] font-medium whitespace-nowrap transition-colors duration-150 ${
-                    location.pathname === '/latex'
-                      ? 'bg-[#18201D] border-[#3ECF8E]/40 text-[#3ECF8E]'
-                      : 'bg-[#070A09] border-white/[0.1] text-[#EDEDED] hover:border-[#3ECF8E]/35'
-                  }`}
+                  variant={location.pathname === '/latex' ? 'glass' : 'secondary'}
+                  size="sm"
+                  leftIcon={FileCode2}
+                  leftIconEffect="file"
+                  className="hidden sm:inline-flex h-9"
                 >
-                  <AnimatedIcon icon={FileCode2} effect="file" size={13.5} strokeWidth={1.65} className="text-[#3ECF8E]" />
-                  <span>LaTeX Studio</span>
-                </Link>
+                  LaTeX Studio
+                </GridButton>
 
                 <div className="relative hidden lg:block" ref={dropdownRef}>
                   <button
@@ -283,9 +308,11 @@ export default function SiteNavbar() {
                     onClick={() => setMenuOpen((prev) => !prev)}
                     aria-expanded={menuOpen}
                     aria-haspopup="menu"
-                    className="group h-9 pl-1.5 pr-2.5 rounded-lg bg-[#111614] border border-white/[0.08] hover:border-[#3ECF8E]/35 inline-flex items-center gap-2 text-[13px] font-medium text-[#EDEDED] cursor-pointer transition-colors duration-150"
+                    className="group relative h-9 pl-1.5 pr-2.5 rounded-[4px] bg-[#111614] border border-white/[0.1] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] hover:border-[#3ECF8E]/45 inline-flex items-center gap-2 text-[13px] font-medium text-[#EDEDED] cursor-pointer transition-[border-color,background-color] duration-150"
                   >
-                    <span className="w-6 h-6 rounded-md bg-[#18201D] border border-[#3ECF8E]/25 flex items-center justify-center font-mono text-[10px] font-semibold text-[#3ECF8E]">
+                    <span aria-hidden="true" className="pointer-events-none absolute -top-px -left-px w-[5px] h-[5px] border-t border-l border-white/25 group-hover:border-[#3ECF8E]" />
+                    <span aria-hidden="true" className="pointer-events-none absolute -bottom-px -right-px w-[5px] h-[5px] border-b border-r border-white/25 group-hover:border-[#3ECF8E]" />
+                    <span className="w-6 h-6 rounded-[3px] bg-[#18201D] border border-[#3ECF8E]/25 flex items-center justify-center font-mono text-[10px] font-semibold text-[#3ECF8E]">
                       {initials || 'U'}
                     </span>
                     <span className="max-w-[120px] truncate">{displayName}</span>
@@ -348,7 +375,7 @@ export default function SiteNavbar() {
                             type="button"
                             role="menuitem"
                             onClick={requestSignOut}
-                            className="group w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer transition-colors duration-150"
+                            className="group w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-[#F43F5E] hover:bg-[#F43F5E]/10 cursor-pointer transition-colors duration-150"
                           >
                             <AnimatedIcon icon={LogOut} effect="logout" size={14} strokeWidth={1.65} />
                             <span>Sign Out</span>
@@ -361,29 +388,24 @@ export default function SiteNavbar() {
               </>
             ) : (
               <div className="hidden lg:flex items-center gap-2.5">
-                <Link
-                  to="/login"
-                  className="h-9 px-3 rounded-lg font-sans text-[13.5px] font-medium text-[#8E9994] hover:text-[#EDEDED] hover:bg-[#18201D] inline-flex items-center transition-colors duration-150 whitespace-nowrap"
-                >
+                <GridButton as={Link} to="/login" variant="secondary" size="sm" className="h-9 px-3.5">
                   Sign In
-                </Link>
-                <Link
-                  to="/register"
-                  className="h-9 px-4 rounded-lg bg-[#3ECF8E] text-[#06130E] hover:bg-[#4AD99A] font-sans text-[13.5px] font-semibold inline-flex items-center transition-colors duration-150 whitespace-nowrap"
-                >
+                </GridButton>
+                <GridButton as={Link} to="/register" variant="glass" size="sm" className="h-9 px-4">
                   Get Started
-                </Link>
+                </GridButton>
               </div>
             )}
 
-            <button
-              type="button"
+            <GridButton
+              variant="icon"
+              size="md"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
-              className="group lg:hidden h-9 w-9 rounded-lg border border-white/[0.1] bg-[#111614] hover:border-[#3ECF8E]/30 text-[#EDEDED] inline-flex items-center justify-center cursor-pointer transition-colors duration-150"
-            >
-              <AnimatedIcon icon={Menu} effect="pop" size={17} strokeWidth={1.65} />
-            </button>
+              leftIcon={Menu}
+              leftIconEffect="pop"
+              className="lg:hidden"
+            />
           </div>
         </div>
       </header>

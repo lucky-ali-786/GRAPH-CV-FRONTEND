@@ -320,13 +320,13 @@ function AtsEvaluationScene({ prefersReduced }) {
             >
               <div
                 className={`h-1.5 rounded-full ${row.width} ${
-                  row.matched ? 'bg-[#3ECF8E]/65' : 'bg-amber-400/55'
+                  row.matched ? 'bg-[#3ECF8E]/65' : 'bg-[#F59E0B]/55'
                 }`}
               />
               {row.matched ? (
                 <Check size={10} strokeWidth={2.4} className="text-[#3ECF8E] shrink-0" />
               ) : (
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#F59E0B] shrink-0" />
               )}
             </motion.div>
           ))}
@@ -566,9 +566,9 @@ function RoastScene({ prefersReduced }) {
 
   const badgeTone =
     target.tone === 'rose'
-      ? 'bg-rose-500/15 border-rose-500/35 text-rose-400'
+      ? 'bg-[#F43F5E]/15 border-[#F43F5E]/35 text-[#F43F5E]'
       : target.tone === 'amber'
-      ? 'bg-amber-500/15 border-amber-500/35 text-amber-400'
+      ? 'bg-[#F59E0B]/15 border-[#F59E0B]/35 text-[#F59E0B]'
       : 'bg-[#3ECF8E]/15 border-[#3ECF8E]/35 text-[#3ECF8E]';
 
   return (
@@ -600,7 +600,7 @@ function RoastScene({ prefersReduced }) {
             <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-px h-2 bg-[#3ECF8E]" />
             <span className="absolute left-0 top-1/2 -translate-y-1/2 h-px w-2 bg-[#3ECF8E]" />
             <span className="absolute right-0 top-1/2 -translate-y-1/2 h-px w-2 bg-[#3ECF8E]" />
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+            <span className="h-1.5 w-1.5 rounded-full bg-[#F59E0B]" />
           </div>
         </motion.div>
 
@@ -700,7 +700,7 @@ export default function ResumeProcessingStage({
                 Done
               </span>
             ) : isFailed ? (
-              <span className="px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 font-mono text-[10px] font-medium text-rose-400 uppercase">
+              <span className="px-2 py-0.5 rounded-md bg-[#F43F5E]/15 border border-[#F43F5E]/30 font-mono text-[10px] font-medium text-[#F43F5E] uppercase">
                 Failed
               </span>
             ) : (
@@ -744,7 +744,7 @@ export default function ResumeProcessingStage({
                       : st === 'running'
                       ? 'bg-[#18201D] border-[#3ECF8E]/45 text-[#EDEDED]'
                       : st === 'error'
-                      ? 'bg-rose-500/12 border-rose-500/30 text-rose-400'
+                      ? 'bg-[#F43F5E]/12 border-[#F43F5E]/30 text-[#F43F5E]'
                       : 'bg-[#070A09] border-white/[0.07] text-[#5C6963]'
                   }`}
                 >
@@ -762,7 +762,7 @@ export default function ResumeProcessingStage({
                         <span className="h-2 w-2 rounded-full bg-[#3ECF8E]" />
                       </>
                     )}
-                    {st === 'error' && <AlertCircle size={12} strokeWidth={2} className="text-rose-400" />}
+                    {st === 'error' && <AlertCircle size={12} strokeWidth={2} className="text-[#F43F5E]" />}
                     {st === 'pending' && <span className="h-1.5 w-1.5 rounded-full bg-[#4C5953]" />}
                   </span>
                   <span className="whitespace-nowrap">{label}</span>

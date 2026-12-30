@@ -45,7 +45,7 @@ export default function LiveAgentPipeline({
           <Activity size={14} strokeWidth={1.65} className="text-[#3ECF8E] shrink-0" />
           <span className="text-sm font-medium text-[#EDEDED] truncate">{title}</span>
           {isRunning && (
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 font-mono text-[10.5px] font-medium uppercase tracking-wider text-amber-400">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#F59E0B]/15 border border-[#F59E0B]/30 font-mono text-[10.5px] font-medium uppercase tracking-wider text-[#F59E0B]">
               Processing
             </span>
           )}
@@ -55,7 +55,7 @@ export default function LiveAgentPipeline({
             </span>
           )}
           {isFailed && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 font-mono text-[10.5px] font-medium uppercase tracking-wider text-rose-400">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F43F5E]/15 border border-[#F43F5E]/30 font-mono text-[10.5px] font-medium uppercase tracking-wider text-[#F43F5E]">
               Failed
             </span>
           )}
@@ -90,7 +90,7 @@ export default function LiveAgentPipeline({
                   : st === 'running'
                   ? 'bg-[#18201D] border-[#3ECF8E]/40'
                   : st === 'error'
-                  ? 'bg-rose-500/[0.08] border-rose-500/30'
+                  ? 'bg-[#F43F5E]/[0.08] border-[#F43F5E]/30'
                   : 'glass-well'
               }`}
             >
@@ -112,7 +112,7 @@ export default function LiveAgentPipeline({
                     </>
                   )}
                   {st === 'error' && (
-                    <AlertCircle size={15} strokeWidth={1.65} className="text-rose-400" />
+                    <AlertCircle size={15} strokeWidth={1.65} className="text-[#F43F5E]" />
                   )}
                   {st === 'pending' && (
                     <span className="h-2 w-2 rounded-full bg-[#4C5953]" />
